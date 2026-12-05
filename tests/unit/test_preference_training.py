@@ -151,12 +151,14 @@ def test_comparison_cli_needs_no_dataset_or_gpu():
     result = subprocess.run([
         sys.executable, "scripts/train_preference.py",
         "--config", "configs/training/sft_chosen.yaml", "--check-comparison",
+        "--study-config", "configs/experiments/study_budget_v2.yaml",
     ], capture_output=True, text=True, check=False)
     assert result.returncode == 0, result.stderr
     assert json.loads(result.stdout)["arm"] == "m2"
     result = subprocess.run([
         sys.executable, "scripts/train_preference.py",
         "--config", "configs/archive/sft_chosen_lr2e5.yaml", "--preflight-only",
+        "--study-config", "configs/experiments/study_budget_v2.yaml",
         "--preferences", "missing", "--m1-adapter", "missing", "--m1-selection", "missing",
     ], capture_output=True, text=True, check=False)
     assert result.returncode != 0
@@ -496,3 +498,32 @@ def test_interrupted_training_matches_continuous_weights_and_scheduler(tmp_path,
     (checkpoint / "optimizer.pt").write_bytes(b"damaged")
     with pytest.raises(ValueError, match="payload changed"):
         validate_resume(checkpoint, identity)
+
+
+
+@pytest.mark.parametrize("script", ["train_preference.py", "train_dpo.py"])
+def test_low_level_cli_requires_a_study_before_reading_data(script):
+    import subprocess
+    import sys
+
+    result = subprocess.run([
+        sys.executable, f"scripts/{script}", "--config", "configs/training/dpo_full.yaml",
+        "--preferences", "missing", "--m1-adapter", "missing", "--m1-selection", "missing",
+    ], capture_output=True, text=True, check=False)
+    assert result.returncode == 2
+    assert "study-config" in result.stderr and "required" in result.stderr
+    assert "FileNotFoundError" not in result.stderr
+
+
+def test_dpo_alias_requires_a_training_config():
+    import subprocess
+    import sys
+
+    result = subprocess.run([
+        sys.executable, "scripts/train_dpo.py",
+        "--study-config", "configs/experiments/preference_study_v2.yaml",
+        "--preferences", "missing", "--m1-adapter", "missing", "--m1-selection", "missing",
+    ], capture_output=True, text=True, check=False)
+    assert result.returncode == 2
+    assert "config" in result.stderr and "required" in result.stderr
+    assert "FileNotFoundError" not in result.stderr

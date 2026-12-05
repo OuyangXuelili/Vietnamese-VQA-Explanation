@@ -17,7 +17,6 @@ def main(default_config=None):
     parser.add_argument("--config", type=Path, default=default_config)
     parser.add_argument(
         "--study-config", type=Path,
-        default=Path("configs/experiments/study_budget_v2.yaml"),
         help="Declared paired comparison; stored in the run identity",
     )
     parser.add_argument("--check-comparison", action="store_true",
@@ -39,15 +38,15 @@ def main(default_config=None):
         print(json.dumps(adapter_fingerprint(args.inspect_adapter), indent=2))
         return
     if args.check_comparison:
-        if args.config is None:
-            parser.error("config is required to check the comparison")
+        if args.config is None or args.study_config is None:
+            parser.error("config and study-config are required to check the comparison")
         print(json.dumps(validate_study_arm(args.config, args.study_config), indent=2))
         return
     if any(
         getattr(args, name) is None
-        for name in ("config", "preferences", "m1_adapter", "m1_selection")
+        for name in ("config", "study_config", "preferences", "m1_adapter", "m1_selection")
     ):
-        parser.error("config, preferences, m1-adapter and m1-selection are required")
+        parser.error("config, study-config, preferences, m1-adapter and m1-selection are required")
     if args.pilot_steps < 0 or args.pilot_steps > 10:
         parser.error("pilot-steps must be 0 (full stage) or 1–10")
     run_stage(args)

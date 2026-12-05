@@ -13,22 +13,9 @@ from vqa_explanation.inference.export import validate_saved_predictions
 from vqa_explanation.inference.prompting import parse_prediction
 from vqa_explanation.preference.freeze import prepare_exports
 from vqa_explanation.preference.quality import assess_reviews
+from vqa_explanation.utils.artifact_identity import adapter_fingerprint
 from vqa_explanation.utils.environment import load_environment, project_root
 from vqa_explanation.utils.run_provenance import preference_training_fingerprints, sha256_file
-
-
-def adapter_fingerprint(path):
-    path = Path(path)
-    names = ["adapter_config.json", "adapter_model.safetensors"]
-    if any(not (path / name).is_file() or not (path / name).stat().st_size for name in names):
-        raise ValueError("M1 adapter needs nonempty config and safetensors weights")
-    files = {name: sha256_file(path / name) for name in names}
-    return {
-        "files": files,
-        "sha256": hashlib.sha256(
-            json.dumps(files, sort_keys=True, separators=(",", ":")).encode()
-        ).hexdigest(),
-    }
 
 
 def load_config(path):

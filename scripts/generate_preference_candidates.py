@@ -4,7 +4,12 @@ import argparse
 import json
 from pathlib import Path
 
-from scripts.run_m0 import DEFAULT_MODEL, DEFAULT_REVISION
+try:
+    from scripts.run_m0 import DEFAULT_MODEL, DEFAULT_REVISION
+except ModuleNotFoundError as error:
+    if error.name != "scripts":
+        raise
+    from run_m0 import DEFAULT_MODEL, DEFAULT_REVISION
 from vqa_explanation.preference.candidates import generate_candidates
 
 

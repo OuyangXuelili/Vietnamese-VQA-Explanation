@@ -69,9 +69,9 @@
     canonical_answer_verified:{true:'Đúng',false:'Không đúng'},
     error_type:{object:'Đối tượng',attribute:'Thuộc tính',relation_action:'Quan hệ / hành động',
       natural_model_error:'Lỗi tự nhiên khác của M1'},
-    rejected_origin_kind:{model:'M1 nguyên văn',manual:'Người viết / sửa',synthetic:'AI / recipe'},
-    chosen_origin_kind:{manual:'Người viết / sửa',synthetic:'AI / recipe'},
-    reviewer_type:{human:'Người kiểm',ai:'AI kiểm'}
+    rejected_origin_kind:{model:'M1 nguyên văn',manual:'Người viết / sửa',synthetic:'Sinh tổng hợp'},
+    chosen_origin_kind:{manual:'Người viết / sửa',synthetic:'Sinh tổng hợp'},
+    reviewer_type:{human:'Người kiểm',ai:'Rà tự động'}
   };
   const reviewSections = [
     {title:'1. Đánh giá theo ảnh',hint:'Đọc ảnh, câu hỏi và đầu ra M1 trước khi ghi nhãn.',
@@ -200,13 +200,13 @@
     triagePanel.hidden=!advisory || !assistanceRevealed;
     if (advisory) {
       document.getElementById('ai-triage-verdict').textContent=
-        `Verdict AI: ${advisory.ai_verdict}` +
+        `Nhận định: ${advisory.ai_verdict}` +
         (advisory.explanation_issue_ai ? ` · Nhóm: ${advisory.explanation_issue_ai}` : '');
       document.getElementById('ai-triage-rationale').textContent=advisory.rationale || '';
       const evidence=document.getElementById('ai-triage-evidence');
       evidence.hidden=!advisory.image_evidence_ai;
       evidence.textContent=advisory.image_evidence_ai
-        ? `Dấu hiệu AI ghi lại: ${advisory.image_evidence_ai}` : '';
+        ? `Chi tiết cần kiểm: ${advisory.image_evidence_ai}` : '';
     }
     panel.hidden=!draft || !assistanceRevealed;
     if (draft) {
@@ -217,7 +217,7 @@
         `Rejected: ${draft.proposed_rejected_explanation}
 
 `+
-        `Nhận xét AI (cần kiểm ảnh): ${draft.image_evidence_ai}`;
+        `Nhận xét cần kiểm theo ảnh: ${draft.image_evidence_ai}`;
       apply.disabled=!isBlank(row);
     }
     const context=document.getElementById('review-context'); context.replaceChildren();
@@ -280,8 +280,8 @@
   revealAssistance.addEventListener('click',()=>{
     const row=notes[Number(picker.value)];
     revealedAssistance.add(row.source_question_id); draw();
-    message.textContent='Đã mở hỗ trợ AI cho riêng câu này. '+
-      'Đây vẫn là gợi ý, không phải nhãn người.';
+    message.textContent='Đã mở gợi ý cho câu này. '+
+      'Kiểm ảnh trước khi xác nhận kết quả.';
   });
   apply.addEventListener('click',()=>{
     const row=notes[Number(picker.value)]; const draft=draftsById.get(row.source_question_id);
@@ -296,7 +296,7 @@
       row[side+'_recipe_sha256']=origin.recipe_sha256;
     });
     dirty=true; saveBrowserDraft(); draw();
-    message.textContent='Đã điền bản nháp AI, vẫn pending. '+
+    message.textContent='Đã điền bản nháp, vẫn chờ xác nhận. '+
       'Kiểm ảnh và tự ghi đánh giá; xuất JSONL để lưu.';
   });
   window.addEventListener('beforeunload',event=>{
