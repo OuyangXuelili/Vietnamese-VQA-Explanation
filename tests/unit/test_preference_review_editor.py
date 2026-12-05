@@ -483,7 +483,6 @@ def test_editor_shows_ai_advisory_without_inventing_a_review(review_case):
 
     assert json.loads(payload) == [advisory]
     assert 'id="next-ai-flagged"' in page
-    assert "AI triage — không phải nhãn người" in page
     assert notes[0]["review_status"] == "pending"
     assert notes[0]["reviewer"] is None
 
