@@ -1,4 +1,3 @@
-import ast
 import hashlib
 import json
 import os
@@ -36,15 +35,14 @@ def test_validation_runner_imports_on_the_frozen_inference_release(tmp_path):
     assert '--m0-predictions' in checked.stdout
 
 
-def test_cache_helper_imports_use_the_stable_run_m0_interface():
-    tree = ast.parse(Path(baseline.__file__).read_text('utf-8'))
-    imports = {node.module: {alias.name for alias in node.names}
-               for node in tree.body if isinstance(node, ast.ImportFrom)}
-    assert {'read_jsonl', 'select_records', 'validate_selected_records'} <= (
-        imports['scripts.run_m0'])
-    assert imports['vqa_explanation.inference.export'] == {
-        'export_inputs', 'validate_saved_predictions'}
+def test_cache_helpers_keep_the_stable_run_m0_interface():
+    from scripts import run_m0
+    from vqa_explanation.inference import export
 
+    for name in ("read_jsonl", "select_records", "validate_selected_records"):
+        assert getattr(baseline, name) is getattr(run_m0, name)
+    assert baseline.export_inputs is export.export_inputs
+    assert baseline.validate_saved_predictions is export.validate_saved_predictions
 
 def test_commands_use_full_validation_and_same_protocol(tmp_path):
     environment = {"annotations": tmp_path / "metadata/all.jsonl", "image_root": tmp_path}
@@ -327,3 +325,24 @@ def test_cache_cannot_be_inside_output(job):
     with pytest.raises(ValueError, match="outside"):
         baseline.run(args)
     assert not executed and not args.output_dir.exists()
+
+
+
+@pytest.mark.parametrize("script", [
+    "generate_preference_candidates.py", "run_baseline_validation.py",
+])
+def test_command_help_works_outside_the_repository(tmp_path, script):
+    import os
+    import subprocess
+    import sys
+
+    from vqa_explanation.utils.environment import project_root
+
+    root = project_root()
+    env = {**os.environ, "PYTHONPATH": str(root / "src"), "PYTHONDONTWRITEBYTECODE": "1"}
+    done = subprocess.run(
+        [sys.executable, "-B", str(root / "scripts" / script), "--help"],
+        cwd=tmp_path, env=env, capture_output=True, text=True, check=False,
+    )
+    assert done.returncode == 0, done.stderr
+    assert "usage:" in done.stdout

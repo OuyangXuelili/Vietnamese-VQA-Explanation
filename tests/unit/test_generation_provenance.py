@@ -11,6 +11,7 @@ import pytest
 from vqa_explanation.inference import export
 
 GUARD_SOURCE = "src/vqa_explanation/inference/generation_safety.py"
+IDENTITY_SOURCE = "src/vqa_explanation/utils/artifact_identity.py"
 
 
 @pytest.fixture
@@ -57,21 +58,25 @@ def copied_sources(export_case, tmp_path, monkeypatch):
     return root
 
 
-def test_helper_only_change_changes_export_inputs(export_case, copied_sources):
+@pytest.mark.parametrize("source_name", [GUARD_SOURCE, IDENTITY_SOURCE])
+def test_helper_only_change_changes_export_inputs(export_case, copied_sources, source_name):
     args, records, hashes = export_case
     before = export.export_inputs(args, records, hashes)
-    guard = copied_sources / GUARD_SOURCE
+    guard = copied_sources / source_name
     guard.write_bytes(guard.read_bytes() + b"\n# provenance regression edit\n")
 
     after = export.export_inputs(args, records, hashes)
 
     assert before != after
-    assert after["source_files"][GUARD_SOURCE] == hashlib.sha256(guard.read_bytes()).hexdigest()
-    after["source_files"][GUARD_SOURCE] = before["source_files"][GUARD_SOURCE]
+    assert after["source_files"][source_name] == hashlib.sha256(guard.read_bytes()).hexdigest()
+    after["source_files"][source_name] = before["source_files"][source_name]
     assert after == before
 
 
-def test_resume_rejects_helper_change_before_runner_construction(export_case, copied_sources):
+@pytest.mark.parametrize("source_name", [GUARD_SOURCE, IDENTITY_SOURCE])
+def test_resume_rejects_helper_change_before_runner_construction(
+    export_case, copied_sources, source_name,
+):
     args, _, _ = export_case
     runner = Mock()
     runner.protocol_metadata.return_value = {"prompt_version": "offline-fixture"}
@@ -80,7 +85,7 @@ def test_resume_rejects_helper_change_before_runner_construction(export_case, co
     manifest_path = args.output.with_suffix(args.output.suffix + ".manifest.json")
     original_output = args.output.read_bytes()
     original_manifest = manifest_path.read_bytes()
-    guard = copied_sources / GUARD_SOURCE
+    guard = copied_sources / source_name
     guard.write_bytes(guard.read_bytes() + b"\n# helper-only change after export\n")
     args.resume = True
     runner_factory = Mock(side_effect=AssertionError("Runner must not be constructed"))

@@ -1,0 +1,41 @@
+model_id: Qwen/Qwen2.5-VL-3B-Instruct
+model_revision: 66285546d2b821cf421d4f5eb2576359d3770cd3
+seed: 42
+protocol:
+  min_pixels: 200704
+  max_pixels: 200704
+  max_new_tokens: 128
+  load_in_4bit: true
+  prompt_sha256: 7860a693379d4dff7385998344aaded81fe95264d83c7c99f5c9d3fdf7e04aee
+  compute_dtype: torch.float16
+  model_loading:
+    dtype: float16
+    double_quant: false
+    attention: sdpa
+  image_processor_sha256: 38cec611b134177c1c38d4bd49864a86e3706b44d619a3aca39b4b6c6357701b
+manifest_sha256: 472d0dee7579245e6ba1129c570bfad0f89a56c648843487c60f5983c6e8c11f
+adapters:
+  m1:
+    experiment_id: M1_SFT
+    path: runs/m1/sft-full_20261007_023531_870900/training/checkpoint-3683
+    files:
+      adapter_config.json: 1d9663b61a3669b6a249684de4f632929343f7009d84dcdd11fb3b10b4e0130d
+      adapter_model.safetensors: b1c36a045e164df0efa6a52cbc30cbc4a9e0b01d5fd8359b5a14a5ad73ebf615
+  m2:
+    experiment_id: M2_SFT_CHOSEN
+    path: runs/preferences/vivqax_m1_3683_v2_reviewed_20261015_seed42/m2_train/training/checkpoint-375
+    files:
+      adapter_config.json: 1b4abc26731ce06da3f1ee9dcfe86b8526eafa02e8e9da918713d77e63ced7f3
+      adapter_model.safetensors: d796ae0f98b1ba0524976f83bb53b0e3a382e6086fefb122e447b42576164c01
+  m3:
+    experiment_id: M3_DPO
+    path: runs/preferences/vivqax_m1_3683_v2_reviewed_20261015_seed42/m3_train/adapter
+    files:
+      adapter_config.json: 680fa58336ac84a1928e5fa93a966d1806eb24028dcb56a51e71e386fa5d84fc
+      adapter_model.safetensors: 6aacfd8faee711612f1a38699679464b801092cf8e16817ba7667b3dfc7b738e
+  m4:
+    experiment_id: M4_DPO_ANSWER
+    path: runs/preferences/answer_preservation_seed42_20261105/m4_train/adapter
+    files:
+      adapter_config.json: b7e64afb33a8bfa22373d425b918a180e0f157e884229199262cfc5faa2be373
+      adapter_model.safetensors: 5465924d03314eaba032becf5ebbc9519352ef1fdb5a61fae44e0e6203c0ac0d

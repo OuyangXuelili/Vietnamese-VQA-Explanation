@@ -4,6 +4,8 @@ from statistics import mean
 
 import numpy as np
 
+from vqa_explanation.utils.artifact_identity import EXPERIMENT_IDS as EXPERIMENT_IDS
+from vqa_explanation.utils.artifact_identity import SUPPORTED_EXPERIMENT_IDS
 from vqa_explanation.utils.model_loading import validate_loading_profile
 
 from .answer_metrics import exact_match, normalize_answer, token_f1
@@ -30,8 +32,6 @@ REFERENCE_FIELDS = (
     "reference_answer",
     "split",
 )
-EXPERIMENT_IDS = ("M0_PRETRAINED", "M1_SFT", "M2_SFT_CHOSEN", "M3_DPO")
-SUPPORTED_EXPERIMENT_IDS = (*EXPERIMENT_IDS, "M4_DPO_ANSWER")
 OPTIONAL_PROTOCOL_FIELDS = ("model_loading", "image_processor_sha256")
 
 

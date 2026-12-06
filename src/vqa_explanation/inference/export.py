@@ -11,9 +11,9 @@ from pathlib import Path
 from typing import Any
 
 from vqa_explanation.evaluation.answer_metrics import normalize_answer
-from vqa_explanation.evaluation.comparison import SUPPORTED_EXPERIMENT_IDS
 from vqa_explanation.inference.prompting import parse_prediction
 from vqa_explanation.inference.qwen25_vl import Qwen25VLRunner
+from vqa_explanation.utils.artifact_identity import SUPPORTED_EXPERIMENT_IDS
 from vqa_explanation.utils.environment import project_root
 from vqa_explanation.utils.model_loading import validate_loading_profile
 from vqa_explanation.utils.run_provenance import sha256_file
@@ -36,6 +36,7 @@ def export_inputs(args, records: list[dict], image_hashes: dict[str, str]) -> di
         "src/vqa_explanation/inference/prompting.py",
         "src/vqa_explanation/inference/qwen25_vl.py",
         "src/vqa_explanation/training/sft.py",
+        "src/vqa_explanation/utils/artifact_identity.py",
         "src/vqa_explanation/utils/model_loading.py",
     ]
     versions = {}

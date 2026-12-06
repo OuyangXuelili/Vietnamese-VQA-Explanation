@@ -237,6 +237,7 @@ def inputs(tmp_path):
                     "src/vqa_explanation/inference/qwen25_vl.py",
                     "src/vqa_explanation/inference/generation_safety.py",
                     "src/vqa_explanation/training/sft.py",
+                    "src/vqa_explanation/utils/artifact_identity.py",
                     "src/vqa_explanation/utils/model_loading.py"]
     plan = {"schema": "final_test_preparation_v1", "split": "test", "questions_per_run": 1968,
             "test_images": 2, "expected_predictions": 15744, "inference_order_seed": 42,

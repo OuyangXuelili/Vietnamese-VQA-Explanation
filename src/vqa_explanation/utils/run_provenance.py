@@ -24,7 +24,7 @@ def sha256_file(path: Path) -> str:
 
 def source_fingerprints(root: Path) -> dict[str, str]:
     """Hash executable source/config, not datasets, notebooks, outputs or secrets."""
-    files = [root / name for name in ("AGENTS.md", "Makefile", "pyproject.toml")]
+    files = [root / name for name in ("Makefile", "pyproject.toml")]
     for folder, suffixes in (
         ("src", {".py", ".html", ".css", ".js"}),
         ("scripts", {".py"}),

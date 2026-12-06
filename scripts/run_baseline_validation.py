@@ -11,18 +11,31 @@ from types import SimpleNamespace
 
 from filelock import FileLock, Timeout
 
-from scripts.compare_runs import read_expected_validation_annotations
-from scripts.run_m0 import (
-    DEFAULT_MODEL,
-    DEFAULT_REVISION,
-    read_jsonl,
-    select_records,
-    validate_selected_records,
-)
 from vqa_explanation.inference.export import export_inputs, validate_saved_predictions
 from vqa_explanation.training.sft_full import validate_checkpoint
 from vqa_explanation.utils.environment import load_environment, project_root
 from vqa_explanation.utils.run_provenance import sha256_file
+
+try:
+    from scripts.compare_runs import read_expected_validation_annotations
+    from scripts.run_m0 import (
+        DEFAULT_MODEL,
+        DEFAULT_REVISION,
+        read_jsonl,
+        select_records,
+        validate_selected_records,
+    )
+except ModuleNotFoundError as error:
+    if error.name != "scripts":
+        raise
+    from compare_runs import read_expected_validation_annotations
+    from run_m0 import (
+        DEFAULT_MODEL,
+        DEFAULT_REVISION,
+        read_jsonl,
+        select_records,
+        validate_selected_records,
+    )
 
 VALIDATION_SHA256 = "7f0b2b7d374d386030ddea50bc57d3e8e6c76e257e9fc4d1203bfb331b5f5b6e"
 
