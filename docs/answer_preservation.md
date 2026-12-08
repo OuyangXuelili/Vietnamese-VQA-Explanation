@@ -116,7 +116,22 @@ Bản tự rà trên 30 ảnh validation đã khóa từ tháng 10 có 11/30 l�
 thích M1, 14/30 M3 và 10/30 M4 đạt mức hỗ trợ rõ 2/2. Các số đếm mô tả
 riêng mẫu này. Năm ảnh có mức hỗ trợ M4 thấp hơn M3 được đánh dấu để
 đọc lại, gồm gọi sai bối cảnh, thêm chi tiết chưa rõ và lý do còn chung.
-[Kết quả theo từng ảnh](../artifacts/output_review/m4_validation_30_20261107/index.html).
+[Kết quả theo từng ảnh](../artifacts/output_review/m4_validation_30_20261107/m4_validation_30_20261107_presentation.html).
+
+### Phân tích và quyết định 14/11
+
+Trên đủ validation, M4 khớp thêm 72 nhưng mất khớp 73 đáp án so với M3;
+so với M1 là thêm 36, mất 57. Trong nhóm có/không, 46 lượt đổi trạng thái
+EM giữa M3 và M4 chỉ đổi cách khẳng định `có` ↔ `đúng`. Vì vậy không dùng
+số lượt mất khớp làm số câu sai theo ảnh. Giữ nguyên metric và prediction.
+[Bảng nhóm, từng câu và kiểm nguồn](../artifacts/answer_preservation_20261105/error_analysis_20261114/README.md).
+
+Chưa mở M4 seed 43/44. Hai seed ước tính gần tám giờ train và suy luận
+validation, chưa gồm BERTScore và khởi tạo. Kết quả hiện tại chưa đạt mục
+tiêu giữ đáp án; nhãn rà ảnh chưa đủ để xác nhận lợi thế grounding. M4
+giữ vai trò đối chứng thăm dò một seed, M1-3683 tiếp tục dùng cho demo.
+Nếu chạy thêm, mục tiêu là đo độ ổn định của cùng cấu hình, không tìm
+seed tốt hơn hoặc chọn cấu hình theo test.
 
 ## Chẩn đoán NaN và profile suy luận
 

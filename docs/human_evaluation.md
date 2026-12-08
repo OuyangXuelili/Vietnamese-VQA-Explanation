@@ -15,15 +15,22 @@ tính khoảng tin cậy, không tạo thêm lần huấn luyện.
 
 ## Xem kết quả đã rà
 
-- [200 ảnh test và 800 đầu ra](../artifacts/output_review/test_200_20261031/index.html).
-- [30 ảnh validation sau M4](../artifacts/output_review/m4_validation_30_20261107/index.html),
+- [200 ảnh test, bản trình bày](../artifacts/output_review/test_200_20261118/index.html).
+- [30 ảnh validation sau M4, bản trình bày](../artifacts/output_review/m4_validation_30_20261107/m4_validation_30_20261107_presentation.html),
   gồm 90 đầu ra M1/M3/M4. Dùng lại 60 đánh giá có sẵn sau khi đối chiếu
   nguyên văn M1/M3, bổ sung 30 đánh giá M4 theo cùng hướng dẫn.
+
+Bản test ngày 18/11 hiển thị đủ 800/800 đầu ra trên 200 ảnh. Lượt rà có
+mục tiêu 128 đầu ra, giữ 672 nhãn ngoài phạm vi; chênh hỗ trợ M3−M2 là
++0,015 trên thang 0–2, CI 95% [−0,080; +0,110]. Khoảng chứa 0 và nhãn phụ
+trợ chưa thay đánh giá độc lập. Bản 13/11 giữ làm hồ sơ lịch sử.
 
 Các trang hiển thị kết quả và ghi chú theo ảnh, bỏ trường tên người chấm.
 Nguồn và phương pháp được lưu trong hồ sơ kỹ thuật đi kèm. Các số đếm
 từ phần tự rà dùng để phân tích lỗi. Nhãn đánh giá độc lập ở phần dưới
 vẫn được theo dõi riêng.
+
+[Bảng rà 200 ảnh, trạng thái nhãn và các gói chấm](../artifacts/human_evaluation/stage4_20261112/README.md).
 
 ## Gói chấm hiện hành ngày 1/11
 
@@ -142,32 +149,15 @@ validation cho output test.
 
 ## Kiểm và tổng hợp tám lượt test
 
-`scripts/report_test.py --inspect` đọc trạng thái từng identity, không nạp
-model hoặc tính điểm trên phần giao còn thiếu. Mặc định mỗi identity nằm
-trong thư mục cùng tên dưới `--runs-root`; sau phục hồi có thể đổi đường
-dẫn bằng `--run m3_seed43=<thư_mục_mới>`.
+Tái lập bảng đã công bố bằng [lệnh chạy lại từ source đã khóa](reproduction.md#tái-lập-kết-quả-đã-khóa).
+Có thể thay `--output-dir <thư_mục>` bằng `--inspect` để kiểm số dòng từng
+lượt trước khi tổng hợp.
 
-```powershell
-python scripts/report_test.py --plan artifacts/human_evaluation/final_test_preparation_v1/plan.json --plan-sha256 debabdd51916c7c80e4380727d99a8ad6416ba46a0074b325daf7def2e610053 --annotations data/processed/vivqax/image_disjoint_v1/test.jsonl --runs-root artifacts/human_evaluation/test_runs --inspect
-```
-
-Khi cả tám lượt có đủ 1.968 câu và `completion.json` khớp, bỏ `--inspect`,
-thêm `--output-dir` mới để xuất bảng EM, token-F1, ROUGE-L, chênh lệch và
-CI theo ảnh. M0/M1 giữ một lần xuất; M2/M3 báo từng seed và mean/SD ba seed.
-Không cộng ba seed thành 5.904 mẫu độc lập. File CSV dùng giá trị gốc;
-nhân 100 khi trình bày chỉ số và chênh lệch theo điểm phần trăm.
-
-BERTScore dùng CLI hiện có, cùng phiên bản môi trường và batch size cho
-tám identity; ví dụ một lượt trên GPU:
-
-```powershell
-python scripts/evaluate.py artifacts/human_evaluation/test_runs/m0/m0.jsonl --split test --bertscore --bertscore-device cuda --bertscore-batch-size 16 --output artifacts/human_evaluation/test_semantic/m0.json
-```
-
-Sau khi đủ tám báo cáo, thêm một `--semantic identity=<file.json>` cho
-mỗi identity vào lệnh tổng hợp. Công cụ kiểm hash prediction, đủ ID và
-giao thức BERTScore trước khi ghép. Nếu chưa có BERTScore thì ghi rõ còn
-thiếu; không điền số thay thế. Bảng tự động không thay kết quả chấm theo ảnh.
+M0/M1 giữ một lượt. M2/M3 báo từng seed và mean/SD qua ba seed. Đơn vị
+lấy mẫu của khoảng tin cậy là ảnh. Khi trình bày, nhân giá trị trong CSV
+với 100 để đổi sang phần trăm hoặc điểm phần trăm. BERTScore chỉ ghép khi
+khớp hash prediction, ID và giao thức. Bảng tự động và kết quả chấm theo ảnh
+được báo riêng.
 
 ## Chuẩn bị sau khi có kết quả bốn nhánh
 

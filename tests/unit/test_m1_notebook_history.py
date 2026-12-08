@@ -246,8 +246,23 @@ def test_full_validation_has_separate_pinned_runtime_and_verified_cache():
     assert "comparison['n'] == 1407" in run
     assert "comparison['expected_split'] == 'validation'" in run
     assert "'--split', 'test'" not in run
-    runner = Path(__file__).resolve().parents[2] / 'scripts/run_baseline_validation.py'
-    assert hashlib.sha256(runner.read_bytes()).hexdigest() in run
+    root = Path(__file__).resolve().parents[2]
+    release = 'source_20261108_161342_787944'
+    archive_path = root / f'artifacts/releases/{release}/{release}.zip'
+    if not archive_path.is_file():
+        pytest.skip('Historical validation runner is not part of the source release')
+    assert hashlib.sha256(archive_path.read_bytes()).hexdigest() == (
+        '216f0a059fdbd1077516e2f2c874b7b135d0172974a352e8541e07b8fa09231f')
+    with zipfile.ZipFile(archive_path) as archive:
+        runner = archive.read('Vietnamese-VQA-Explanation/scripts/run_baseline_validation.py')
+    pinned_hash = next(
+        ast.literal_eval(node.value)
+        for node in ast.parse(run).body
+        if isinstance(node, ast.Assign)
+        and any(isinstance(target, ast.Name) and target.id == 'VALIDATION_RUNNER_SHA'
+                for target in node.targets)
+    )
+    assert hashlib.sha256(runner).hexdigest() == pinned_hash
 
 
 def validation_function(name):

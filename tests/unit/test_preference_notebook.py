@@ -7,7 +7,8 @@ import os
 import subprocess
 import sys
 import textwrap
-from pathlib import Path
+from ntpath import commonpath
+from pathlib import Path, PureWindowsPath
 from types import ModuleType, SimpleNamespace
 
 import pytest
@@ -451,8 +452,11 @@ def test_archived_notebook_preserves_original_bytes():
 def test_local_notebook_history_remains_unchanged_when_available():
     manifest = ROOT / "artifacts/notebook_cleanup_20261017/before.json"
     if manifest.is_file():
-        for entry in json.loads(manifest.read_text("utf-8")):
-            path = Path(entry["path"])
+        entries = json.loads(manifest.read_text("utf-8"))
+        recorded_root = PureWindowsPath(commonpath([entry["path"] for entry in entries]))
+        for entry in entries:
+            relative_path = PureWindowsPath(entry["path"]).relative_to(recorded_root)
+            path = ROOT.joinpath(*relative_path.parts)
             if path == ROOT / "notebooks/04_train_preferences.ipynb":
                 path = ROOT / "artifacts/notebook_cleanup_20261017/04_before.ipynb"
             assert hashlib.sha256(path.read_bytes()).hexdigest() == entry["sha256"], path

@@ -24,6 +24,11 @@ khóa phản ánh kế hoạch khi tạo, không tự chứng minh run đã hoà
 `m3_dpo.yaml` mô tả vai trò các nhánh. Chúng không thay study/launch record;
 riêng mô tả M2 vẫn trỏ tới cấu hình pilot cũ. Không dùng nó để chọn bộ chính.
 
+Khi chọn cấu hình chạy, bắt đầu từ study trong bảng trên rồi dùng launch
+record của run. Ví dụ, M2/M3 chính seed 42 dùng `preference_study_v2.yaml`;
+`training/sft_chosen.yaml` và `training/dpo.yaml` thuộc pilot 186 cặp.
+Các YAML lịch sử giữ nguyên để tái lập; trạng thái hoàn tất đọc từ hồ sơ run.
+
 ## M1 và các phép thử kỹ thuật
 
 - [sft.yaml](training/sft.yaml): M1 đầy đủ trên split đã khóa. Entry point là

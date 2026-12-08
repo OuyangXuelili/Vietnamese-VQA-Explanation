@@ -200,10 +200,10 @@ Giữ config `sft_chosen.yaml`, `dpo.yaml`, launch v1, checkpoint và output
 nguyên vẹn; không dùng cho run mới hoặc đổi nhãn thành kết quả chính.
 
 Điểm vào chính là notebook 04 hoặc `scripts/launch_preference_training.py`
-với launch record đã ghim. `train_preference.py` và wrapper `train_dpo.py`
-là CLI mức thấp: mặc định study/config thuộc lượt 186 cặp. Nếu gọi trực tiếp,
-phải chọn rõ `--study-config` và `--config` của lượt cần chạy; không dùng
-mặc định để khởi chạy bộ 1.000 cặp. Không đổi config lịch sử để sửa mặc định.
+với launch record đã ghim. `train_preference.py` và `train_dpo.py` là CLI
+mức thấp, yêu cầu cả `--config` và `--study-config` trước khi kiểm so sánh
+hoặc chạy train. Launcher lấy hai giá trị này từ launch record.
+Lệnh `--inspect-adapter` chỉ kiểm trọng số và chạy riêng trên CPU.
 
 Xử lý cặp đã chuyển sang CLI `expand_preferences.py`,
 `finalize_preference_review.py` và [quy trình dữ liệu](preference_annotation.md).
