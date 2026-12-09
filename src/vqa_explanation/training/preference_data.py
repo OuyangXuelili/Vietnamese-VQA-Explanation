@@ -47,9 +47,15 @@ def load_config(path):
     fields = common | (extra if cfg["stage"] == "dpo" else set())
     if cfg["stage"] == "dpo" and "answer_nll_weight" in cfg:
         fields.add("answer_nll_weight")
+    if cfg["stage"] == "sft_chosen" and "target_source" in cfg:
+        fields.add("target_source")
     if set(cfg) != fields:
         raise ValueError(f"Config fields differ: {sorted(set(cfg) ^ fields)}")
+    if cfg.get("target_source", "chosen") not in {"chosen", "reference"}:
+        raise ValueError("target_source must be chosen or reference")
     expected_id = "M2_SFT_CHOSEN" if cfg["stage"] == "sft_chosen" else "M3_DPO"
+    if cfg.get("target_source") == "reference":
+        expected_id = "M2_SFT_REFERENCE"
     weight = cfg.get("answer_nll_weight", 0.0)
     if type(weight) not in (int, float) or not math.isfinite(weight) or weight < 0:
         raise ValueError("answer_nll_weight must be finite and nonnegative")
@@ -120,7 +126,8 @@ def validate_study_arm(config_path, study_path):
             raise ValueError(f"Study needs {arm}_config")
         paths[arm] = (project_root() / relative).resolve()
     sft, dpo = (load_config(paths[arm]) for arm in ("m2", "m3"))
-    if (sft["experiment_id"] != "M2_SFT_CHOSEN" or dpo["experiment_id"] != "M3_DPO"):
+    if (sft["experiment_id"] not in {"M2_SFT_CHOSEN", "M2_SFT_REFERENCE"}
+            or dpo["experiment_id"] != "M3_DPO"):
         raise ValueError("Study arms must be chosen-SFT and DPO, in that order")
     matched = (
         "seed", "expected_pairs", "learning_rate", "num_train_epochs",
@@ -371,6 +378,8 @@ def prepare_stage(args):
         raise ValueError("M2 chosen rows must exactly match M3 accepted pairs")
     if len(pairs) != manifest.get("pairs") or len(pairs) != cfg["expected_pairs"]:
         raise ValueError("Pair count differs from the declared protocol; no silent subset")
+    if cfg.get("target_source") == "reference":
+        chosen = reference_targets(chosen, canonical)
     quality = None
     if quality_policy.get("require_visual_quality") is True:
         path = args.preferences / "quality_review.jsonl"
@@ -412,6 +421,24 @@ def prepare_stage(args):
         plan["visual_quality"] = quality
     plan["sha256"] = hashlib.sha256(json.dumps(plan, sort_keys=True).encode()).hexdigest()
     return env, cfg, plan, pairs, chosen
+
+
+def reference_targets(chosen, canonical):
+    """Same questions and images as M2, but with the dataset's own answer and explanations."""
+    by_id = {row["question_id"]: row for row in canonical if row["split"] == "train"}
+    rows = []
+    for row in chosen:
+        source = by_id.get(row["question_id"])
+        if (source is None or source["image_id"] != row["image_id"]
+                or source["question"] != row["question"]):
+            raise ValueError(f"{row['question_id']}: no matching canonical train question")
+        explanations = source.get("explanations")
+        if (not isinstance(source.get("answer"), str) or not source["answer"].strip()
+                or not isinstance(explanations, list) or not explanations
+                or not all(isinstance(text, str) and text.strip() for text in explanations)):
+            raise ValueError(f"{row['question_id']}: canonical target is incomplete")
+        rows.append({**row, "answer": source["answer"], "explanations": list(explanations)})
+    return rows
 
 
 def validate_pair_origins(pairs, parent, model_cfg):

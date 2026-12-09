@@ -7,7 +7,7 @@ from pathlib import Path
 from vqa_explanation.utils.run_provenance import sha256_file
 
 EXPERIMENT_IDS = ("M0_PRETRAINED", "M1_SFT", "M2_SFT_CHOSEN", "M3_DPO")
-SUPPORTED_EXPERIMENT_IDS = (*EXPERIMENT_IDS, "M4_DPO_ANSWER")
+SUPPORTED_EXPERIMENT_IDS = (*EXPERIMENT_IDS, "M4_DPO_ANSWER", "M2_SFT_REFERENCE")
 
 
 def adapter_fingerprint(path):
