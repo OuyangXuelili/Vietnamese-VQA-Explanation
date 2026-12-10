@@ -3,24 +3,92 @@
 Chốt phạm vi ngày 14/10/2026. Đề tài: nghiên cứu cải thiện lời giải thích
 trong hỏi đáp hình ảnh tiếng Việt.
 
-## Trạng thái ngày 7/11/2026
+## Hoàn thiện hồ sơ và chuẩn bị bảo vệ
 
-- Sáu lượt train M2/M3, validation, đối chứng đổi ảnh và LR đã hoàn tất.
-- Test đủ tám identity và 15.744 prediction; metric tự động, SD ba seed
-  và CI từng seed đã kiểm lại. Không còn lượt xuất test chính bị thiếu.
-- Demo M1 đã chạy ảnh thật; guard NaN/Inf và nạp lại đã qua T4 ngày 31/10.
-- [Báo cáo Google Docs](https://docs.google.com/document/d/1Gt2MX9FmRNixUExeFrE3OtSnqUrIeWenyT60MoFV4CU/edit)
-  đã bổ sung bảng kết quả và sửa số trang. Bản xuất ngày 5/11 có 37 trang.
-  [Bản thảo local](../reports/thesis/report.md) và slide ngày 1/11 cần cập
-  nhật theo bản này khi chốt nội dung. Phiếu giao nhiệm vụ và phân công
-  nhóm còn chờ xác nhận.
-- M4 seed 42 đã train đủ 375 update. Đánh giá M1/M3/M4 hoàn tất trên
-  1.407 câu validation. M4 tăng BERTScore so với M3, chưa có bằng chứng
-  cải thiện EM. [Bảng và CI](answer_preservation.md#kết-quả-validation).
-- Bổ sung [phân tích lỗi ngôn ngữ](language_errors.md) vào chương kết quả.
-- Phần đánh giá theo ảnh bởi người vẫn thiếu: luyện tiêu chí, chấm gói
-  cố định, tính hỗ trợ và đồng thuận từ nhãn thật. Sau đó bổ sung báo cáo
-  và slide. Hiện chưa cần mở thêm lượt train hoặc backbone.
+Cập nhật ngày 22/11/2026. Đã hoàn tất huấn luyện M1, M2/M3 ba seed, bảng
+validation và test tự động, phân tích M4 seed 42, demo M1 trên T4, báo cáo
+39 trang và slide 14 trang. Bảng test đã tái lập từ 15.744 dự đoán và
+khớp SHA-256. Demo xem lại đã đối chiếu 12 ví dụ với dữ liệu đã lưu.
+Hai bộ nhãn độc lập vẫn chưa có dữ liệu đã xuất.
+
+Ngày 22/11 tái lập bảng test từ source đã khóa và 15.744 dự đoán, kết quả
+khớp nguyên byte bảng gốc. Code hiện hành qua Ruff và 1.718 test local,
+không skip. Manifest mới ghi thêm hash tiện ích nhận diện để chặn resume
+khi nguồn đổi; thuật toán và kết quả lịch sử giữ nguyên. Hướng dẫn cá nhân
+và nhật ký riêng được chuyển ra ngoài repo. Cách mở demo và chọn source
+đúng phiên bản nằm trong [demo](demo.md) và [tái lập](reproduction.md).
+
+Ngày 18/11 đã [rà thêm 32 ảnh, 128 đầu ra](../artifacts/output_review/test_200_20261118/README.md)
+và [kiểm lỗi số học M0/M1 trên T4](../artifacts/inference_stability/20261117_182601_fb1d6a9f/README.md).
+Lượt rà có mục tiêu là phân tích phụ; 672 nhãn còn lại được kế thừa,
+chưa thay hai lượt chấm độc lập. [Web FP32 đã qua kiểm kỹ thuật](../artifacts/demo_acceptance_20261118/README.md)
+trên 32 ảnh validation, thử ba ảnh qua giao diện và phục hồi sau nạp lại
+backend. Giữ profile triển khai được chọn rõ, không đổi kết quả benchmark.
+Ưu tiên tiếp theo là nhãn độc lập và hồ sơ bảo vệ; máy chủ GPU phục vụ
+liên tục vẫn cần môi trường triển khai riêng.
+
+Ngày 17/11 đã đưa bản Word/PDF chính vào
+[thư mục báo cáo](../reports/thesis/README.md) và chuẩn bị
+[gói triển khai web M1](deployment.md). Gói tài nguyên đã qua kiểm xem lại
+tại local. Còn bước nghiệm thu container và suy luận trên máy chủ GPU
+độc lập trước khi có thể bàn giao địa chỉ web hoạt động lâu dài.
+
+Lịch dưới đây dự trù 14–20 ngày kể từ khi bắt đầu. Gọi **N** là ngày nộp
+hồ sơ và **B** là ngày bảo vệ theo lịch chính thức. Nếu N đến sớm, khóa
+phiên bản báo cáo tại N−2. Ghi rõ phạm vi đánh giá đã hoàn thành ở thời
+điểm đó. Khi trường cho phép bổ sung sau nộp, cập nhật slide và báo cáo
+theo đúng thủ tục và lưu riêng phiên bản đã nộp.
+
+| Mốc | Việc và người thực hiện | Đầu ra để kiểm |
+|---|---|---|
+| Ngày 0–1 | Nhóm xác nhận N, B, mẫu khoa, phiếu giao nhiệm vụ, phân công thật và hai người chấm độc lập. Mỗi người nhận ZIP riêng. | Thông tin hành chính khớp hồ sơ và mỗi người mở được gói của mình. |
+| Ngày 1–3 | Mỗi người chấm độc lập 30 ảnh validation, 120 đầu ra. Đo thời gian 10 ảnh đầu để xếp lịch. Xuất nhãn trước khi thảo luận các trường hợp khó. | Hai JSONL đủ 120 dòng, đúng gói và không sửa nguồn. Thống nhất cách áp dụng tiêu chí đã khóa trước khi chấm test. |
+| Ngày 4–11 | Hai người chấm song song 200 ảnh test mỗi người. Dự kiến tám phiên 25 ảnh, giữ mã ẩn danh cố định và xuất nháp sau mỗi phiên. | Hai JSONL test đủ 800 dòng mỗi file. Đầu ra, ảnh, ID, thứ tự hiển thị giữ đúng gói. |
+| Ngày 12–13 | Nhóm kiểm nguồn và độ phủ rồi tính kết quả theo hướng dẫn đã khóa. | Bảng từng người, chênh lệch hỗ trợ M3−M2 và CI 95% bootstrap theo ảnh. Có độ đồng thuận khi đủ hai lượt chấm hợp lệ. |
+| Ngày 14–16 | Đồng bộ chương kết quả, kết luận, giới hạn, tóm tắt và slide. Hoàn thiện phần hành chính từ hồ sơ thật. | Số liệu, mẫu số, trang mục lục và danh mục hình/bảng khớp bản xuất. PDF và PPTX mở được. |
+| Từ N−2 và B−2 | Khóa bản nộp trước N hai ngày. Trước B hai ngày, chạy thử phần trình bày trên máy sẽ dùng, mở notebook 07 để nạp M1 nếu có GPU và thử phương án ngoại tuyến. | Một bộ hồ sơ đã mở thử từ bản giải nén. Kịch bản tập đúng thời lượng trường, có sẵn đầu ra lưu khi GPU hoặc mạng gián đoạn. |
+
+Ước tính ban đầu 2–4 phút/ảnh để đọc và chấm đủ bốn đầu ra. Với 230
+ảnh cả hai phần, khoảng 7 giờ 40 phút đến 15 giờ 20 phút mỗi người,
+chưa tính thảo luận. Thay ước tính bằng tốc độ đo ở 10 ảnh đầu.
+
+### Xử lý nhãn và viết kết quả
+
+- Dùng [hướng dẫn và lệnh nhận nhãn](human_evaluation.md#gói-chấm-hiện-hành-ngày-111).
+  Kiểm calibration trước, kiểm test sau. Giữ nhãn ban đầu riêng nếu có
+  phân xử. Với chỉ số hỗ trợ 0–2, báo Kappa trọng số bậc hai. Với đúng đáp
+  án và chi tiết không được ảnh hỗ trợ, báo Kappa thường. Khi mẫu số
+  suy biến, ghi không tính được. Giữ riêng tỷ lệ chưa chắc.
+- Báo chỉ số chính M3−M2 theo từng người trên 200 ảnh, CI bootstrap
+  theo ảnh và các chỉ số phụ đã định trước. M2/M3 ở phần chấm dùng seed
+  huấn luyện 42. Các bảng test tự động dùng cả ba seed.
+- Nếu sát N chưa đủ hai người, giữ bảng tự động, đối chứng đổi ảnh và
+  ví dụ định tính kèm phạm vi rõ ràng. Để phần kết luận về hỗ trợ theo
+  ảnh ở trạng thái chưa xác nhận và để trống độ đồng thuận.
+
+### Chốt nội dung và tập trình bày
+
+- Chốt kết quả chính trên ViVQA-X đã khóa. M3 tăng BERTScore 2,60 điểm
+  và ROUGE-L 5,06 điểm, đồng thời giảm EM 2,61 điểm và Token F1 2,25 điểm
+  so với M2. M1 vẫn dẫn về hai chỉ số văn bản của lời giải thích.
+- Giữ M4 ở phần thăm dò một seed trên validation. Ưu tiên hoàn tất chấm
+  theo ảnh và hồ sơ. Chỉ mở lượt train mới nếu có câu hỏi nghiên cứu
+  riêng và thiết kế đánh giá được khóa trước.
+- Khi xuất bản chính thức, đối chiếu tên đề tài, giảng viên, lớp và khóa,
+  phiếu giao nhiệm vụ, phần phân công và các mục cần ký với hồ sơ khoa.
+  Kiểm mục lục, trang đầu chương, bảng/hình và tài liệu tham khảo trên PDF.
+- Dùng [hướng dẫn tái lập](reproduction.md) và [hướng dẫn demo](demo.md).
+  Khi cần chiếu minh chứng, mở notebook đã có output hoặc ảnh chụp. Nếu
+  demo GPU mất phiên, chuyển sang các ca đã lưu và nói rõ đang xem lại.
+  Lưu bản nộp, slide, mã nguồn đã ghim và minh chứng ở nơi có thể mở lại.
+
+[Bộ chuẩn bị bảo vệ ngày 19/11](../artifacts/defense_20261119/README.md)
+cập nhật hai bản Docs, giữ slide và minh chứng web FP32, bổ sung
+[hướng dẫn nói theo slide](../reports/presentation/huong_dan_thuyet_trinh.md).
+Bản rà phụ trợ 800 đầu ra vẫn dùng để kiểm lại; chưa thay nhãn độc lập.
+Thông tin hành chính để bổ sung sau theo yêu cầu của nhóm.
+
+Các mục phía dưới ghi lại thiết kế và thứ tự thực hiện thực nghiệm.
 
 ## Mục tiêu và phạm vi
 
@@ -304,6 +372,13 @@ chất lượng cặp sẽ là lượt riêng. M4 phát triển trên validation
 đã được xem, cần holdout mới được khóa trước để xác nhận bản nâng cấp.
 Nghiên cứu chính và toàn bộ kết quả M0–M3 được giữ để tái lập.
 
+Quyết định 14/11: chưa mở M4 seed 43/44. Phân tích đủ 1.407 câu cho thấy
+M4 thêm/mất khớp EM so với M3 là 72/73; một phần là đổi `có` ↔ `đúng`.
+Giữ M4 là đối chứng thăm dò một seed, chưa coi là bản thay thế M1 cho
+demo. Ưu tiên nghiệm thu web và hoàn thiện diễn giải lỗi. Hai seed chỉ
+mở lại khi mục tiêu là đo độ ổn định của cùng cấu hình, với ngân sách
+train và đánh giá đầy đủ. Chi tiết ở [answer_preservation.md](answer_preservation.md).
+
 ## Cơ sở thiết kế
 
 [DPO](https://arxiv.org/abs/2305.18290) là cơ sở loss/reference;
@@ -312,3 +387,29 @@ học preference đa phương thức; dự án này không triển khai nguyên 
 [e-ViL](https://arxiv.org/abs/2105.03761) là cơ sở kết hợp đo tự động và
 đánh giá lời giải thích bởi người. Các giá trị N/epoch/LR ở trên là lựa chọn
 thực nghiệm của dự án, không phải yêu cầu từ những bài báo đó.
+
+## Đối chứng đổi ảnh
+
+Dùng 30 cặp bổ sung từ VQA v2 trên COCO val2014, mỗi nhóm 10 cặp màu sắc,
+số lượng và sự hiện diện. Cùng một câu hỏi tiếng Việt có hai đáp án khác
+nhau. Chọn từ câu hỏi có ít nhất 8/10 nhãn đồng thuận ở mỗi ảnh rồi rà ảnh
+và bản dịch trước suy luận. Kiểm loại trùng ID và SHA-256 với ViVQA-X.
+Manifest giữ nguồn, đáp án chấp nhận và chi tiết kiểm theo từng ảnh.
+
+Chạy M1, M2, M3 và M4 seed 42 với cùng prompt và giao thức 4-bit FP16.
+Mỗi mô hình có 60 đầu ra. Khóa tập câu hỏi, đáp án và checkpoint trong
+`configs/evaluation/contrast_pairs.yaml` và manifest đi kèm. Lưu riêng
+bốn lượt suy luận. Nếu phiên ngắt, kiểm hash và nối đúng phần còn thiếu.
+Dừng khi có đủ 240 đầu ra hoặc ghi lỗi kỹ thuật của lượt đang chặn.
+
+Báo số cặp đúng cả hai ảnh trên 30, kèm số đúng từng ảnh, số cặp đổi
+câu trả lời, lỗi định dạng và lỗi số. So sánh M4 với M3 trước. M2 so với
+M1 và M3 so với M2 là đối chiếu bổ sung. Khi chấm giải thích, ẩn tên
+mô hình và xét từng ảnh: 0 nếu lặp đáp án hoặc đưa chi tiết sai, 1 nếu có
+chi tiết quan sát được nhưng chưa đủ, 2 nếu chi tiết đủ để hỗ trợ đáp án.
+Ghi lỗi bịa chi tiết ở cột riêng. Báo rõ cách chấm và số lượt độc lập.
+
+Bộ này kiểm phản ứng của mô hình khi câu hỏi giữ nguyên và ảnh thay đổi.
+Các ảnh trong cặp có thể khác ở nhiều chi tiết. Kết quả mô tả 30 cặp đã
+chọn. Tập ảnh không trùng dữ liệu ViVQA-X theo ID hoặc byte, còn dữ liệu
+tiền huấn luyện của backbone nằm ngoài phạm vi kiểm tra.

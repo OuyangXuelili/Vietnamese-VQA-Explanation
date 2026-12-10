@@ -1,14 +1,14 @@
 # Harness cho các phiên làm việc
 
-Harness của dự án có hai phần: quản lý một đợt sửa bằng
-`scripts/task_harness.py`, và kiểm code/chạy stage bằng các công cụ hiện có.
-Nó dùng Python của đúng checkout, không gọi mô hình AI, đăng nhập tài khoản,
-khởi chạy GPU, commit/push hoặc đồng bộ Drive.
+Harness của dự án quản lý một đợt sửa bằng `scripts/task_harness.py` và
+kiểm code/chạy stage bằng các công cụ hiện có. Mỗi lượt kiểm dùng Python
+của đúng checkout, lưu lệnh, log, exit code và hash của nguồn được kiểm.
 
 ## Bắt đầu và tiếp tục một việc
 
-Khi bắt đầu phiên, đọc `AGENTS.md`, trạng thái mới nhất trong `TIEN_DO.md`,
-phần kế hoạch liên quan và Git diff. Dùng lệnh sau để tìm các việc đang dở:
+Khi bắt đầu phiên, đọc phần liên quan trong `docs/research_plan.md`,
+`docs/code_review.md` và Git diff. Hướng dẫn cá nhân và nhật ký riêng nằm
+ngoài gói source. Dùng lệnh sau để tìm các việc đang dở:
 
 ```powershell
 .\.venv\Scripts\python.exe -B -X utf8 scripts/task_harness.py status
@@ -128,19 +128,18 @@ khác. Nếu tiến trình bị tắt đột ngột, biên nhận đang `running
 | Demo | Hành vi bị sửa qua kiểm API/UI; thay đổi suy luận có kiểm GPU phù hợp | Test, ảnh màn hình và receipt GPU nếu thực sự chạy |
 | Bàn giao | Hướng dẫn chạy khớp source, gate phù hợp qua, gói source kiểm được | Log, checksum và biên nhận đồng bộ nếu được giao |
 
-`docs/research_plan.md` giữ thiết kế và kế hoạch; `TIEN_DO.md` giữ các mốc đã
-quan sát. `artifacts/tasks/` chỉ giữ bằng chứng và bàn giao của từng việc,
-không tạo bảng tiến độ nghiên cứu thứ hai. Sau mốc thật, cập nhật ngắn
-TIEN_DO và chỉ rõ local-only/đã đồng bộ theo bằng chứng. Giữ trạng thái bất
-lợi, giới hạn và các việc cần người thực hiện.
+`docs/research_plan.md` giữ thiết kế và kế hoạch; `docs/project_description.md`
+tóm tắt kết quả hiện có. `artifacts/tasks/` giữ bằng chứng và bàn giao của
+từng việc. Sau mốc thật, cập nhật hồ sơ và chỉ rõ local-only/đã đồng bộ
+theo bằng chứng. Giữ trạng thái bất lợi, giới hạn và các việc cần người thực hiện.
 
 ## Tự động đến đâu
 
-`AGENTS.md` hướng dẫn Codex gọi harness trong đúng repo. CLI thực thi và
-kiểm biên nhận khi được gọi; đây không phải hook toàn cục cưỡng chế mọi
-tin nhắn hoặc dịch vụ chạy nền. Không chạy toàn bộ test cho câu hỏi thuần
-giải thích. CI hiện có vẫn là một lần kiểm riêng, không suy ra CI đã qua
-từ kết quả local. Không yêu cầu tài khoản Plus thứ hai để dùng harness này.
+CLI thực thi và kiểm biên nhận khi được gọi; không tự khởi chạy dịch vụ
+nền. Kiểm tra thay đổi theo phạm vi đã chọn, không chạy toàn bộ test cho
+câu hỏi thuần giải thích. CI là một lần kiểm riêng; kết quả local không
+tự xác nhận CI đã qua. Các con trỏ ngữ cảnh cá nhân mà `status` báo thiếu
+trong source ZIP không phải dependency để chạy code hoặc demo.
 
 ---
 
@@ -150,7 +149,7 @@ từ kết quả local. Không yêu cầu tài khoản Plus thứ hai để dùn
 Harness dùng chung cho local và Colab. `scripts/check_project.py` kiểm lint/test;
 `scripts/run_pipeline.py` lưu cấu hình, log và kết quả cho mỗi run.
 M1 đã hoàn tất một epoch và đánh giá đủ validation. Các job tiếp theo xem
-TIEN_DO; không chạy lại pilot mỗi khi nối runtime.
+kế hoạch nghiên cứu và hồ sơ run; không chạy lại pilot mỗi khi nối runtime.
 
 ### Lệnh thường dùng
 
