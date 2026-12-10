@@ -25,7 +25,7 @@ train = [
   "peft>=0.14",
   "bitsandbytes>=0.45; platform_system != 'Windows'",
 ]
-demo = ["fastapi==0.143.0", "uvicorn==0.54.0", "httpx==0.28.1"]
+demo = ["fastapi==0.143.0", "uvicorn==0.54.0", "httpx==0.28.1", "gradio-client==2.3.0"]
 report = ["matplotlib>=3.9"]
 semantic-eval = [
   "torch>=2.4",
