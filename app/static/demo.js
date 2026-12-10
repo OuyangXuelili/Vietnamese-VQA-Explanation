@@ -7,6 +7,11 @@ let exampleVersion = 0, uploadVersion = 0, currentResult = null, history = [];
 
 class ConnectionError extends Error {}
 
+const scriptIssue = value => String(value || '').includes('\ufffd') || [...String(value || '')].some(
+  char => /\p{Letter}/u.test(char) && !/\p{Script=Latin}/u.test(char));
+const displayText = (value, empty) => scriptIssue(value)
+  ? 'Đầu ra có lỗi ký tự.' : value || empty;
+
 async function api(path, options = {}) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 100000);
@@ -83,9 +88,10 @@ function show(result, fromHistory = false) {
   el('result-content').hidden = false;
   el('result-empty').hidden = true;
   el('loading').hidden = true;
-  el('answer').textContent = result.answer || 'Không đọc được đáp án';
-  el('result-announcement').textContent = `Đáp án: ${result.answer || 'Không đọc được đáp án'}`;
-  el('explanation').textContent = result.explanation || 'Không có giải thích hợp lệ.';
+  const answer = displayText(result.answer, 'Không đọc được đáp án');
+  el('answer').textContent = answer;
+  el('result-announcement').textContent = `Đáp án: ${answer}`;
+  el('explanation').textContent = displayText(result.explanation, 'Không có giải thích hợp lệ.');
   el('raw').textContent = result.raw_output || '';
   const seconds = Number.isFinite(result.latency_seconds) ? result.latency_seconds.toFixed(2) : '—';
   el('latency').textContent = `${seconds} s${result.mode === 'replay' || fromHistory ? ' · lần chạy gốc' : ''}`;
@@ -105,7 +111,7 @@ function renderHistory() {
     const question = document.createElement('span');
     question.textContent = item.question;
     const answer = document.createElement('strong');
-    answer.textContent = item.result.answer || 'Đầu ra chưa hợp lệ';
+    answer.textContent = displayText(item.result.answer, 'Đầu ra chưa hợp lệ');
     button.appendChild(question);
     button.appendChild(answer);
     button.addEventListener('click', () => {
@@ -291,7 +297,7 @@ el('close-help').addEventListener('click', () => el('help-dialog').close());
 el('copy-result').addEventListener('click', async () => {
   if (!currentResult || busy) return;
   try {
-    await navigator.clipboard.writeText(`Câu hỏi: ${el('question').value}\nĐáp án: ${currentResult.answer || ''}\nGiải thích: ${currentResult.explanation || ''}`);
+    await navigator.clipboard.writeText(`Câu hỏi: ${el('question').value}\nĐáp án: ${displayText(currentResult.answer, '')}\nGiải thích: ${displayText(currentResult.explanation, '')}`);
     el('copy-label').textContent = 'Đã sao chép';
   } catch { error('Trình duyệt chưa cho phép sao chép. Bạn có thể chọn và sao chép nội dung trực tiếp.'); }
 });
@@ -302,6 +308,7 @@ async function init() {
     const info = await api('api/info');
     if (!['live', 'replay'].includes(info.mode)) throw new Error('Backend trả chế độ không hợp lệ.');
     mode = info.mode;
+    if (el('comparison-link')) el('comparison-link').hidden = !info.comparison_available;
     error('');
     el('mode').textContent = mode === 'replay' ? 'Xem lại · không GPU' : 'GPU đã kết nối';
     el('connection').dataset.state = mode === 'live' ? 'ready' : 'replay';

@@ -1,0 +1,40 @@
+schema: vqa_multi_demo_v1
+demo_decoding_profile: latin_script_v1
+assets:
+  assets_repo: Ouyangxuelili/vietnamese-vqa-m1-demo-assets
+  assets_revision: e0f3ab27590b77544d6a66355ca885e19a2e9f31
+model_id: Qwen/Qwen2.5-VL-3B-Instruct
+model_revision: 66285546d2b821cf421d4f5eb2576359d3770cd3
+selection_sha256: db1f26a79a025a2422c9768a8231cfd00dbe4d053683973a216728c551b1d534
+models:
+  m0:
+    label: M0 · Gốc
+    experiment_id: M0_PRETRAINED
+  m1:
+    label: M1 · SFT
+    experiment_id: M1_SFT
+    manifest_sha256: a043b5b6285b98cabb020681af2db759058d1bf4643dec708a5fe0c267759ee0
+    adapter_files:
+      adapter_config.json: 1d9663b61a3669b6a249684de4f632929343f7009d84dcdd11fb3b10b4e0130d
+      adapter_model.safetensors: b1c36a045e164df0efa6a52cbc30cbc4a9e0b01d5fd8359b5a14a5ad73ebf615
+  m2:
+    label: M2 · SFT chosen
+    experiment_id: M2_SFT_CHOSEN
+    manifest_sha256: 7b7ba3a5d3739fb71c9001f2a6477a9f84a77e03b26c975469c03aea0fd01c18
+    adapter_files:
+      adapter_config.json: 1b4abc26731ce06da3f1ee9dcfe86b8526eafa02e8e9da918713d77e63ced7f3
+      adapter_model.safetensors: d796ae0f98b1ba0524976f83bb53b0e3a382e6086fefb122e447b42576164c01
+  m3:
+    label: M3 · DPO
+    experiment_id: M3_DPO
+    manifest_sha256: 331a45699157dfece9a995ba486438c9eda736ebd4632d29de26ac40777aead5
+    adapter_files:
+      adapter_config.json: 680fa58336ac84a1928e5fa93a966d1806eb24028dcb56a51e71e386fa5d84fc
+      adapter_model.safetensors: 6aacfd8faee711612f1a38699679464b801092cf8e16817ba7667b3dfc7b738e
+  m4:
+    label: M4 · DPO + NLL
+    experiment_id: M4_DPO_ANSWER
+    manifest_sha256: eb131bbd5aa557892723bec0c689c9067a76a0906e69a00d96289f1ecf4c1710
+    adapter_files:
+      adapter_config.json: b7e64afb33a8bfa22373d425b918a180e0f157e884229199262cfc5faa2be373
+      adapter_model.safetensors: 5465924d03314eaba032becf5ebbc9519352ef1fdb5a61fae44e0e6203c0ac0d

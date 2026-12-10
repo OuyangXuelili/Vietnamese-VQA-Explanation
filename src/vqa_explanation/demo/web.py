@@ -10,9 +10,10 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 from fastapi import FastAPI, Request
-from fastapi.responses import FileResponse, JSONResponse, Response
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Response
 
 from vqa_explanation.demo.colab import proxy_host_allowed, proxy_policy
+from vqa_explanation.demo.comparison import ComparisonSite
 from vqa_explanation.demo.service import MAX_IMAGE_BYTES, DemoError
 from vqa_explanation.utils.environment import project_root
 
@@ -21,7 +22,8 @@ LOGGER = logging.getLogger(__name__)
 
 
 def create_app(service, *, auth: tuple[str, str] | None = None, timeout_seconds: float = 90,
-               static_dir: Path | None = None, colab_origin: str | None = None,
+               static_dir: Path | None = None, comparison_dir: Path | None = None,
+               colab_origin: str | None = None,
                colab_frame_origin: str | None = None) -> FastAPI:
     if timeout_seconds <= 0:
         raise ValueError("Timeout must be positive")
@@ -31,6 +33,7 @@ def create_app(service, *, auth: tuple[str, str] | None = None, timeout_seconds:
         raise ValueError("A Colab frame requires the matching proxy origin")
     proxy = proxy_policy(colab_origin, frame_origin=colab_frame_origin) if colab_origin else None
     static = static_dir or project_root() / "app/static"
+    comparison = ComparisonSite(comparison_dir) if comparison_dir else None
     app = FastAPI(title="Vietnamese VQA", docs_url=None, redoc_url=None, openapi_url=None)
 
     @app.middleware("http")
@@ -88,13 +91,40 @@ def create_app(service, *, auth: tuple[str, str] | None = None, timeout_seconds:
 
     @app.get("/assets/{name}")
     def asset(name: str):
-        if name not in {"demo.js", "demo.css"}:
+        if name not in {"demo.js", "demo.css", "theme.css"}:
             raise DemoError("Không có tệp này.", 404)
         return FileResponse(static / name)
 
     @app.get("/api/info")
     def info():
-        return service.info()
+        result = service.info()
+        if comparison:
+            result["comparison_available"] = True
+        return result
+
+    def comparison_file(name):
+        if comparison is None:
+            raise DemoError("Chưa có bộ kết quả so sánh trong phiên này.", 404)
+        try:
+            return FileResponse(comparison.file(name))
+        except FileNotFoundError as error:
+            raise DemoError("Không có tệp này.", 404) from error
+        except (OSError, ValueError) as error:
+            raise DemoError("Bộ kết quả đã đổi; cần kiểm lại trước khi phục vụ.", 409) from error
+
+    @app.get("/comparison")
+    def comparison_redirect():
+        if comparison is None:
+            raise DemoError("Chưa có bộ kết quả so sánh trong phiên này.", 404)
+        return RedirectResponse("/comparison/")
+
+    @app.get("/comparison/")
+    def comparison_index():
+        return comparison_file("index.html")
+
+    @app.get("/comparison/{name:path}")
+    def comparison_asset(name: str):
+        return comparison_file(name)
 
     @app.get("/api/examples/{qid}")
     def example(qid: str):

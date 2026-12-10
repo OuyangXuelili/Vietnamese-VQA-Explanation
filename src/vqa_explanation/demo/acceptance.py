@@ -13,8 +13,9 @@ import yaml
 
 from vqa_explanation.data.io import read_jsonl
 from vqa_explanation.demo.service import ReplayService, decode_image, load_live_service
-from vqa_explanation.training.preference_data import adapter_fingerprint
+from vqa_explanation.utils.artifact_identity import adapter_fingerprint
 from vqa_explanation.utils.environment import project_root
+from vqa_explanation.utils.model_loading import validate_loading_profile
 from vqa_explanation.utils.run_provenance import sha256_file
 
 
@@ -31,8 +32,18 @@ def load_demo_config(path):
 
 
 def inspect_demo(predictions, manifest, annotations, image_root, selection, adapter,
-                 *, replay_count=12):
-    """Verify evidence and fix three validation cases outside the replay gallery."""
+                 *, replay_count=12, case_count=3, loading_profile=None):
+    """Verify evidence and fix validation cases outside the replay gallery."""
+    if type(case_count) is not int or not 1 <= case_count <= 64:
+        raise ValueError("Use between 1 and 64 distinct validation cases")
+    profile = None
+    if loading_profile is not None:
+        profile_path = Path(loading_profile).resolve()
+        settings = validate_loading_profile(yaml.safe_load(profile_path.read_text("utf-8")))
+        if settings["dtype"] == "auto":
+            raise ValueError("Use an explicit loading dtype")
+        profile = {"path": str(profile_path), "sha256": sha256_file(profile_path),
+                   "settings": settings}
     paths = {key: Path(value).resolve() for key, value in {
         "predictions": predictions, "manifest": manifest, "annotations": annotations,
         "image_root": image_root, "selection": selection, "adapter": adapter,
@@ -57,17 +68,17 @@ def inspect_demo(predictions, manifest, annotations, image_root, selection, adap
         cases.append({key: row[key] for key in (
             "question_id", "image_id", "image_path", "image_sha256", "question")})
         excluded.add(row["image_id"])
-        if len(cases) == 3:
+        if len(cases) == case_count:
             break
-    if len(cases) != 3:
-        raise ValueError("Need three distinct validation images outside the replay gallery")
+    if len(cases) != case_count:
+        raise ValueError(f"Need {case_count} distinct validation images outside the replay gallery")
     plan = {
         "schema": "demo_live_check_v1", "scope": "validation_only", "paths": {
             key: str(path) for key, path in paths.items()},
         "input_sha256": {key: sha256_file(paths[key]) for key in (
             "predictions", "manifest", "annotations", "selection")},
         "adapter": fingerprint, "identity": replay.info(), "replay_count": replay_count,
-        "cases": cases,
+        "cases": cases, "case_count": case_count, "loading_profile": profile,
     }
     plan["sha256"] = hashlib.sha256(json.dumps(
         plan, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
@@ -129,8 +140,10 @@ def _request_cases(service, plan, *, repeat=False, save_case):
 
 def _load_and_check(plan, *, repeat=False, save_case):
     paths = plan["paths"]
+    kwargs = ({"loading_profile": plan["loading_profile"]["settings"]}
+              if plan.get("loading_profile") is not None else {})
     service = load_live_service(Path(paths["adapter"]), Path(paths["selection"]),
-                                Path(paths["manifest"]))
+                                Path(paths["manifest"]), **kwargs)
     try:
         return _request_cases(service, plan, repeat=repeat, save_case=save_case)
     finally:
@@ -144,7 +157,10 @@ def _load_and_check(plan, *, repeat=False, save_case):
 def run_demo_check(plan, output, *, expected_sha256):
     """Run real CUDA inference; a technical pass is not a model quality score."""
     paths = plan["paths"]
-    current = inspect_demo(**paths, replay_count=plan["replay_count"])
+    profile = plan.get("loading_profile")
+    current = inspect_demo(**paths, replay_count=plan["replay_count"],
+                           case_count=plan.get("case_count", 3),
+                           loading_profile=profile["path"] if profile else None)
     if current != plan or plan["sha256"] != expected_sha256:
         raise ValueError("Demo inputs changed; inspect again")
     output = check_output_path(output, plan)
@@ -177,6 +193,8 @@ def run_demo_check(plan, output, *, expected_sha256):
                     for row in report["cases"] + report["reload"])
         if not valid:
             raise RuntimeError("Live inference returned empty or invalid-format output")
+        if not report["reload_raw_output_matches"]:
+            raise RuntimeError("Reload changed deterministic raw output")
         report["status"] = "technical_passed"
     except Exception as error:
         report["error"] = {"type": type(error).__name__, "message": str(error)}

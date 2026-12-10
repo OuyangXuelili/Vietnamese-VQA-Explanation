@@ -220,6 +220,25 @@ def test_web_startup_records_identity_without_uploads_or_credentials(web_startup
         colab.start_web(**arguments)
 
 
+def test_web_startup_authenticates_the_loopback_probe(web_startup, monkeypatch):
+    _, arguments = web_startup
+    monkeypatch.setenv("VQA_DEMO_USER", "fixture-user")
+    monkeypatch.setenv("VQA_DEMO_PASSWORD", "fixture-password")
+    respond = colab.urlopen
+
+    def authenticate(request, *, timeout):
+        assert request.full_url == "http://127.0.0.1:7860/api/info"
+        expected = base64.b64encode(b"fixture-user:fixture-password").decode("ascii")
+        assert request.unredirected_hdrs["Authorization"] == f"Basic {expected}"
+        assert "Authorization" not in request.headers
+        return respond(request, timeout=timeout)
+
+    monkeypatch.setattr(colab, "urlopen", authenticate)
+    _, receipt = colab.start_web(**arguments)
+    assert receipt["status"] == "ready"
+    assert "fixture-password" not in (arguments["output_dir"] / "receipt.json").read_text()
+
+
 def test_wrong_backend_identity_is_stopped_and_failure_is_preserved(web_startup, monkeypatch):
     process, arguments = web_startup
     arguments["expected_identity"] = {**IDENTITY, "model_revision": "other"}
@@ -292,3 +311,301 @@ def test_web_notebook_is_separate_and_does_not_train_or_extract_the_dataset():
     from scripts.package_source import source_files
 
     assert root / "notebooks/07_demo_web.ipynb" in source_files(root)
+
+
+@pytest.fixture
+def share_startup(tmp_path, monkeypatch):
+    import hashlib
+    from urllib.error import HTTPError
+
+    class Process:
+        pid = 456
+        stopped = False
+
+        def poll(self):
+            return 0 if self.stopped else None
+
+        def terminate(self):
+            self.stopped = True
+
+        def wait(self, **kwargs):
+            return 0
+
+    process = Process()
+    expected = {'mode': 'live', **IDENTITY,
+                'inference_protocol': {'compute_dtype': 'torch.float32'}}
+    state = {'process': process, 'public_info': dict(expected), 'calls': [], 'launches': [],
+             'log': 'https://fixture-demo.trycloudflare.com |', 'unauthenticated_status': 401}
+    client = tmp_path / 'cloudflared'
+    client.write_bytes(b'fixture-client')
+    digest = hashlib.sha256(client.read_bytes()).hexdigest()
+    monkeypatch.setattr(colab, 'SHARE_CLIENT_SHA256', digest)
+    monkeypatch.setenv('VQA_DEMO_USER', 'fixture-user')
+    monkeypatch.setenv('VQA_DEMO_PASSWORD', 'fixture-password')
+
+    def launch(command, **kwargs):
+        state['launches'].append((command, kwargs['env']))
+        kwargs['stdout'].write(state['log'])
+        return process
+
+    def respond(request, **kwargs):
+        if isinstance(request, str):
+            if state['unauthenticated_status'] == 200:
+                return io.BytesIO(b'{}')
+            raise HTTPError(request, state['unauthenticated_status'], 'fixture', None, None)
+        state['calls'].append(request.full_url)
+        assert request.unredirected_hdrs.get('Authorization', '').startswith('Basic ')
+        assert 'Authorization' not in request.headers
+        local = request.full_url.startswith('http://127.0.0.1:')
+        info = expected if local else state['public_info']
+        return io.BytesIO(json.dumps(info).encode())
+
+    monkeypatch.setattr(colab.subprocess, 'Popen', launch)
+    monkeypatch.setattr(colab, 'urlopen', respond)
+    monkeypatch.setattr(colab.time, 'sleep', lambda _: None)
+    arguments = {'client': client, 'output_dir': tmp_path / 'share', 'port': 7860,
+                 'auth': ('fixture-user', 'fixture-password'), 'expected_info': expected,
+                 'source_release': 'source_fixture'}
+    return state, arguments
+
+
+def test_share_records_identity_and_withholds_credentials_from_client(share_startup):
+    state, arguments = share_startup
+    process, receipt = colab.start_share_tunnel(**arguments)
+    assert process is state['process'] and receipt['status'] == 'ready'
+    assert receipt['url'] == 'https://fixture-demo.trycloudflare.com'
+    assert receipt['unauthenticated_status'] == 401
+    saved = arguments['output_dir'] / 'receipt.json'
+    assert json.loads(saved.read_text()) == receipt
+    assert 'fixture-password' not in saved.read_text()
+    command, environment = state['launches'][0]
+    assert command[command.index('--url') + 1] == 'http://127.0.0.1:7860'
+    assert 'VQA_DEMO_USER' not in environment and 'VQA_DEMO_PASSWORD' not in environment
+
+
+def test_share_stops_wrong_public_identity_and_keeps_failure(share_startup):
+    state, arguments = share_startup
+    state['public_info']['model_revision'] = 'wrong'
+    with pytest.raises(RuntimeError, match='Shared web differs'):
+        colab.start_share_tunnel(**arguments)
+    assert state['process'].stopped
+    assert json.loads((arguments['output_dir'] / 'receipt.json').read_text())['status'] == 'failed'
+
+
+@pytest.mark.parametrize('status', [200, 403])
+def test_share_refuses_a_link_without_the_expected_password_gate(share_startup, status):
+    state, arguments = share_startup
+    state['unauthenticated_status'] = status
+    with pytest.raises(RuntimeError):
+        colab.start_share_tunnel(**arguments)
+    assert state['process'].stopped
+
+
+@pytest.mark.parametrize('log', ['', 'https://fixture-demo.trycloudflare.com.evil.test |',
+                                  'https://evil.test |'])
+def test_share_timeout_does_not_probe_unknown_domains(share_startup, monkeypatch, log):
+    state, arguments = share_startup
+    state['log'] = log
+    moments = iter([0, 1, 100])
+    monkeypatch.setattr(colab.time, 'monotonic', lambda: next(moments))
+    with pytest.raises(TimeoutError, match='did not become ready'):
+        colab.start_share_tunnel(**arguments)
+    assert state['process'].stopped
+    assert state['calls'] == ['http://127.0.0.1:7860/api/info']
+
+
+def test_share_never_replaces_an_existing_attempt(share_startup):
+    state, arguments = share_startup
+    colab.start_share_tunnel(**arguments)
+    saved = (arguments['output_dir'] / 'receipt.json').read_bytes()
+    with pytest.raises(FileExistsError):
+        colab.start_share_tunnel(**arguments)
+    assert len(state['launches']) == 1 and not state['process'].stopped
+    assert (arguments['output_dir'] / 'receipt.json').read_bytes() == saved
+
+
+def test_failed_share_can_retry_in_a_new_attempt_directory(share_startup):
+    state, arguments = share_startup
+    expected = dict(state['public_info'])
+    state['public_info']['model_revision'] = 'wrong'
+    with pytest.raises(RuntimeError):
+        colab.start_share_tunnel(**arguments)
+    first = (arguments['output_dir'] / 'receipt.json').read_bytes()
+    state['process'].stopped = False
+    state['public_info'] = expected
+    arguments['output_dir'] = arguments['output_dir'].parent / 'retry'
+    _, receipt = colab.start_share_tunnel(**arguments)
+    assert receipt['status'] == 'ready'
+    assert (arguments['output_dir'].parent / 'share/receipt.json').read_bytes() == first
+
+
+def test_share_stops_its_child_when_receipt_cannot_be_saved(share_startup, monkeypatch):
+    state, arguments = share_startup
+    original_open = Path.open
+
+    def open_file(path, *args, **kwargs):
+        if path.name == 'receipt.json':
+            raise OSError('disk unavailable')
+        return original_open(path, *args, **kwargs)
+
+    monkeypatch.setattr(Path, 'open', open_file)
+    with pytest.raises(OSError, match='disk unavailable'):
+        colab.start_share_tunnel(**arguments)
+    assert state['process'].stopped
+
+
+def test_share_rejects_modified_client_before_starting(share_startup):
+    state, arguments = share_startup
+    arguments['client'].write_bytes(b'changed')
+    with pytest.raises(ValueError, match='checksum'):
+        colab.start_share_tunnel(**arguments)
+    assert not state['launches'] and not arguments['output_dir'].exists()
+
+
+def test_share_client_download_is_pinned_and_reused(tmp_path, monkeypatch):
+    import hashlib
+
+    data = b'fixture-client'
+    monkeypatch.setattr(colab, 'SHARE_CLIENT_SHA256', hashlib.sha256(data).hexdigest())
+    calls = []
+
+    def download(url, **kwargs):
+        calls.append(url)
+        return io.BytesIO(data)
+
+    monkeypatch.setattr(colab, 'urlopen', download)
+    target = tmp_path / 'client'
+    assert colab.prepare_share_client(target) == target
+    assert colab.prepare_share_client(target) == target
+    assert calls == [colab.SHARE_CLIENT_URL] and target.read_bytes() == data
+
+
+def test_share_client_bad_download_is_not_installed(tmp_path, monkeypatch):
+    monkeypatch.setattr(colab, 'urlopen', lambda *args, **kwargs: io.BytesIO(b'invalid'))
+    target = tmp_path / 'client'
+    with pytest.raises(ValueError, match='checksum'):
+        colab.prepare_share_client(target)
+    assert not target.exists()
+
+
+
+def test_share_notebook_is_clean_and_public_access_is_opt_in():
+    root = Path(__file__).resolve().parents[2]
+    notebook = json.loads((root / "notebooks/13_share_demo.ipynb").read_text("utf-8"))
+    cells = [cell for cell in notebook["cells"] if cell["cell_type"] == "code"]
+    assert len(notebook["cells"]) == 6 and len(cells) == 5
+    for cell in cells:
+        ast.parse("".join(cell["source"]))
+        assert cell["outputs"] == [] and cell["execution_count"] is None
+    config = {}
+    with pytest.raises(ValueError, match="source release"):
+        exec("".join(cells[0]["source"]), config)
+    assert config["SHARE_LINK"] is False
+    assert config["SOURCE_RELEASE"] == config["SOURCE_SHA256"] == ""
+    exec("".join(cells[-1]["source"]), {"SHARE_LINK": False})
+
+
+@pytest.fixture
+def workspace_startup(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+
+    info = {"schema": "vqa_demo_health_v1", "mode": "live", "ready": True,
+            "model_id": "model", "model_revision": "revision", "models": ["m0", "m1"]}
+    state = {"busy": False, "launched": [], "stopped": False, "exit": None, "info": info}
+
+    class Socket:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            pass
+
+        def settimeout(self, value):
+            pass
+
+        def connect_ex(self, target):
+            return 0 if state["busy"] else 1
+
+    class Process:
+        pid = 123
+
+        def poll(self):
+            return state["exit"]
+
+        def terminate(self):
+            state["stopped"] = True
+
+        def wait(self, **kwargs):
+            return 0
+
+    def popen(command, **kwargs):
+        state["launched"].append((command, kwargs))
+        return Process()
+
+    monkeypatch.setattr(colab.socket, "socket", Socket)
+    monkeypatch.setattr(colab.subprocess, "Popen", popen)
+    monkeypatch.setattr(colab, "urlopen", lambda *a, **k: io.BytesIO(b"{}"))
+    monkeypatch.setitem(sys.modules, "gradio_client", SimpleNamespace(
+        Client=lambda *a, **k: SimpleNamespace(predict=lambda **kw: state["info"])))
+    monkeypatch.delenv("VQA_DEMO_PASSWORD", raising=False)
+    cwd = tmp_path / "source"
+    cwd.mkdir()
+    args = {"command": ["python", "app.py"], "cwd": cwd, "output_dir": tmp_path / "session",
+            "port": 7860, "proxy_origin": CURRENT_ORIGIN, "source_sha256": "a" * 64,
+            "expected_registry": {"model_id": "model", "model_revision": "revision",
+                                  "models": {"m0": {}, "m1": {}}}}
+    return state, args
+
+
+def test_workspace_sets_proxy_before_launch_and_checks_live_registry(workspace_startup):
+    state, args = workspace_startup
+    process, receipt = colab.start_workspace(**args)
+    assert process.pid == 123 and receipt["status"] == "ready"
+    assert receipt["gpu_answer_verified"] is False
+    assert state["launched"][0][1]["env"]["GRADIO_ROOT_PATH"] == CURRENT_ORIGIN
+    saved = json.loads((args["output_dir"] / "receipt.json").read_text())
+    assert saved["identity"] == state["info"]
+    assert not state["stopped"]
+
+
+def test_workspace_refuses_second_process_on_an_occupied_port(workspace_startup):
+    state, args = workspace_startup
+    state["busy"] = True
+    with pytest.raises(RuntimeError, match="second model"):
+        colab.start_workspace(**args)
+    assert not state["launched"] and not args["output_dir"].exists()
+
+
+def test_workspace_wrong_model_stops_only_its_child_and_records_failure(workspace_startup):
+    state, args = workspace_startup
+    state["info"]["model_revision"] = "wrong"
+    with pytest.raises(RuntimeError, match="registry"):
+        colab.start_workspace(**args)
+    assert state["stopped"]
+    assert json.loads((args["output_dir"] / "receipt.json").read_text())["status"] == "failed"
+
+
+@pytest.mark.parametrize("origin", [
+    "http://localhost:7860", CURRENT_ORIGIN + "/fake", CURRENT_ORIGIN + "?key=secret",
+    CURRENT_ORIGIN.replace("7860", "8000"),
+])
+def test_workspace_rejects_foreign_or_mismatched_proxy_before_launch(workspace_startup, origin):
+    state, args = workspace_startup
+    args["proxy_origin"] = origin
+    with pytest.raises(ValueError, match="exact HTTPS"):
+        colab.start_workspace(**args)
+    assert not state["launched"] and not args["output_dir"].exists()
+
+
+def test_workspace_timeout_stops_child_and_keeps_log(workspace_startup, monkeypatch):
+    state, args = workspace_startup
+    moments = iter([0, 0, 2])
+    monkeypatch.setattr(colab.time, "monotonic", lambda: next(moments))
+    monkeypatch.setattr(colab.time, "sleep", lambda _: None)
+    def unavailable(*args, **kwargs):
+        raise OSError("not listening")
+    monkeypatch.setattr(colab, "urlopen", unavailable)
+    args["timeout_seconds"] = 1
+    with pytest.raises(TimeoutError, match="timed out"):
+        colab.start_workspace(**args)
+    assert state["stopped"] and (args["output_dir"] / "server.log").exists()

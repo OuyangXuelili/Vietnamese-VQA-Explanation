@@ -1,0 +1,7 @@
+vqa.example.com {
+    reverse_proxy 127.0.0.1:7860 {
+        transport http {
+            response_header_timeout 120s
+        }
+    }
+}

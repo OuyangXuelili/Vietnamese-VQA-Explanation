@@ -79,8 +79,31 @@ def test_changed_adapter_or_case_is_rejected(demo_files):
 
 
 def test_insufficient_distinct_images_is_not_filled_with_replay(demo_files):
-    with pytest.raises(ValueError, match="three distinct"):
+    with pytest.raises(ValueError, match="3 distinct"):
         acceptance.inspect_demo(**{**demo_files, "replay_count": 3})
+
+
+def test_expanded_check_remains_distinct_and_excludes_gallery(demo_files):
+    plan = acceptance.inspect_demo(**demo_files, case_count=4)
+    assert [row["question_id"] for row in plan["cases"]] == ["q1", "q2", "q3", "q4"]
+    assert plan["case_count"] == 4
+
+
+@pytest.mark.parametrize("count", [0, 65, True])
+def test_check_case_budget_is_bounded(demo_files, count):
+    with pytest.raises(ValueError, match="between 1 and 64"):
+        acceptance.inspect_demo(**demo_files, case_count=count)
+
+
+def test_changed_loading_profile_is_rejected_before_gpu(demo_files, tmp_path, monkeypatch):
+    profile = tmp_path / "profile.yaml"
+    profile.write_text('dtype: float32\ndouble_quant: false\nattention: sdpa\n', 'utf-8')
+    plan = acceptance.inspect_demo(**demo_files, loading_profile=profile)
+    assert plan["loading_profile"]["settings"]["dtype"] == "float32"
+    profile.write_text('dtype: float16\ndouble_quant: false\nattention: sdpa\n', 'utf-8')
+    monkeypatch.setattr(acceptance, "load_live_service", lambda *a, **k: pytest.fail("No load"))
+    with pytest.raises(ValueError, match="inspect again"):
+        acceptance.run_demo_check(plan, tmp_path / "changed", expected_sha256=plan["sha256"])
 
 
 def test_output_cannot_overwrite_inputs_or_old_runs(demo_files, tmp_path):
@@ -174,6 +197,28 @@ def test_failed_inference_keeps_error_and_partial_outputs(
     report = json.loads((output / "report.json").read_text("utf-8"))
     assert report["status"] == "failed" and report["error"]["type"] == "RuntimeError"
     assert len((output / "results.jsonl").read_text("utf-8").splitlines()) == 1
+
+
+def test_changed_reload_output_does_not_receive_a_technical_pass(
+    demo_files, tmp_path, monkeypatch, fake_gpu,
+):
+    count = 0
+
+    def load(*args):
+        nonlocal count
+        count += 1
+        raw = ('Đáp án: xanh\nGiải thích: ảnh xanh' if count == 1
+               else 'Đáp án: đỏ\nGiải thích: ảnh đỏ')
+        runner = type('Runner', (), {'generate': lambda *a, **k: raw})()
+        return LiveService(runner, {"experiment_id": "M1_SFT"})
+
+    monkeypatch.setattr(acceptance, "load_live_service", load)
+    plan = acceptance.inspect_demo(**demo_files)
+    output = tmp_path / "reload_changed"
+    with pytest.raises(RuntimeError, match="Reload changed"):
+        acceptance.run_demo_check(plan, output, expected_sha256=plan["sha256"])
+    report = json.loads((output / "report.json").read_text('utf-8'))
+    assert report['status'] == 'failed' and report['reload_raw_output_matches'] is False
 
 
 def test_config_rejects_unresolved_environment(tmp_path, monkeypatch):

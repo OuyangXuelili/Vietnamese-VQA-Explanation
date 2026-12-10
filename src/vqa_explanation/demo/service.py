@@ -14,8 +14,9 @@ from PIL import Image, ImageOps, UnidentifiedImageError
 from vqa_explanation.data.io import read_jsonl
 from vqa_explanation.inference.export import validate_saved_predictions
 from vqa_explanation.inference.generation_safety import NumericalInferenceError
+from vqa_explanation.inference.output_quality import output_warning
 from vqa_explanation.inference.prompting import parse_prediction
-from vqa_explanation.training.preference_data import adapter_fingerprint
+from vqa_explanation.utils.artifact_identity import adapter_fingerprint
 from vqa_explanation.utils.model_loading import validate_loading_profile
 from vqa_explanation.utils.run_provenance import sha256_file
 
@@ -138,7 +139,8 @@ class ReplayService:
         row = self.by_id[qid]
         result = DemoResult("replay", "M1_SFT", row["prediction_answer"],
                             row["prediction_explanation"], row["raw_output"], row["format_valid"],
-                            row["latency_seconds"], "Kết quả đã lưu; thời gian là lần chạy gốc.")
+                            row["latency_seconds"], output_warning(
+                                row["raw_output"], "Kết quả đã lưu; thời gian là lần chạy gốc."))
         return {"question_id": qid, "question": row["question"], **result.to_dict()}
 
     def image(self, qid: str) -> bytes:
@@ -182,7 +184,8 @@ class LiveService:
             return DemoResult("live", self.identity["experiment_id"], parsed.answer,
                               parsed.explanation, raw, parsed.format_valid,
                               round(time.perf_counter() - start, 3),
-                              "Mô hình có thể sai; giải thích không phải kiểm chứng độc lập.")
+                              output_warning(raw, "Mô hình có thể sai. Hãy đối chiếu đáp án "
+                                             "và lời giải thích với ảnh."))
         except NumericalInferenceError as error:
             raise DemoError(
                 "Mô hình gặp lỗi số học (NaN/Inf), không thể trả lời ảnh này. "
@@ -193,7 +196,8 @@ class LiveService:
             self.lock.release()
 
 
-def load_live_service(adapter: Path, selection_path: Path, validation_manifest: Path):
+def load_live_service(adapter: Path, selection_path: Path, validation_manifest: Path,
+                      *, loading_profile: dict | None = None):
     """Validate M1 identity and require a GPU before loading the backbone."""
     selection = json.loads(selection_path.read_text(encoding="utf-8"))
     manifest = json.loads(validation_manifest.read_text(encoding="utf-8"))
@@ -215,12 +219,16 @@ def load_live_service(adapter: Path, selection_path: Path, validation_manifest: 
         raise RuntimeError("Live demo requires a CUDA GPU; use replay on this machine")
     if protocol.get("compute_dtype") not in {"torch.float16", "torch.bfloat16", "torch.float32"}:
         raise ValueError("Selected validation manifest needs an explicit compute_dtype")
-    profile = validate_loading_profile(protocol.get("model_loading", {
+    validation_profile = validate_loading_profile(protocol.get("model_loading", {
         "dtype": protocol["compute_dtype"].removeprefix("torch."),
         "double_quant": False, "attention": "sdpa",
     }))
-    if "torch." + profile["dtype"] != protocol["compute_dtype"]:
+    if "torch." + validation_profile["dtype"] != protocol["compute_dtype"]:
         raise ValueError("Selected model_loading differs from validation compute_dtype")
+    profile = (validate_loading_profile(loading_profile) if loading_profile is not None
+               else validation_profile)
+    if profile["dtype"] == "auto":
+        raise ValueError("Live inference requires an explicit loading dtype")
     from vqa_explanation.inference.qwen25_vl import Qwen25VLRunner
 
     runner = Qwen25VLRunner(
@@ -233,15 +241,20 @@ def load_live_service(adapter: Path, selection_path: Path, validation_manifest: 
         raise RuntimeError("GPU memory is insufficient; CPU/disk offload is disabled for the demo")
     actual = runner.protocol_metadata(protocol["max_new_tokens"])
     for key in ("min_pixels", "max_pixels", "max_new_tokens", "load_in_4bit", "prompt_sha256",
-                "generation_config", "compute_dtype"):
+                "generation_config"):
         if actual.get(key) != protocol[key]:
             raise ValueError(f"Live inference protocol changed: {key}")
-    if "model_loading" in protocol and actual.get("model_loading") != protocol["model_loading"]:
+    if actual.get("compute_dtype") != "torch." + profile["dtype"]:
+        raise ValueError("Live inference protocol changed: compute_dtype")
+    if ((loading_profile is not None or "model_loading" in protocol)
+            and actual.get("model_loading") != profile):
         raise ValueError("Live inference protocol changed: model_loading")
     if ("image_processor_sha256" in protocol
             and actual.get("image_processor_sha256") != protocol["image_processor_sha256"]):
         raise ValueError("Live inference protocol changed: image_processor_sha256")
     return LiveService(runner, {"experiment_id": "M1_SFT", "model_id": selection["model_id"],
                                "model_revision": selection["model_revision"],
-                               "adapter_sha256": selection["adapter"]["sha256"]},
+                               "adapter_sha256": selection["adapter"]["sha256"],
+                               "inference_protocol": actual,
+                               "loading_profile_matches_validation": profile == validation_profile},
                        max_new_tokens=protocol["max_new_tokens"])

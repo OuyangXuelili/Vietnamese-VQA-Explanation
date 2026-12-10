@@ -2,12 +2,14 @@ import asyncio
 import base64
 import io
 import json
+import sys
 import threading
 from types import SimpleNamespace
 
 import pytest
 from PIL import Image
 
+from scripts import run_demo
 from scripts.run_demo import launch_settings
 from vqa_explanation.demo.service import (
     DemoError,
@@ -337,3 +339,77 @@ def test_release_includes_demo_frontend(tmp_path):
         path.write_text("fixture", encoding="utf-8")
     selected = {path.relative_to(tmp_path).as_posix() for path in source_files(tmp_path)}
     assert {"app/static/index.html", "app/static/demo.css", "app/static/demo.js"} <= selected
+
+
+FP32 = {"dtype": "float32", "double_quant": False, "attention": "sdpa"}
+
+
+def test_explicit_profile_preserves_model_evidence_and_records_actual_protocol(
+    live_factory_files, monkeypatch,
+):
+    from vqa_explanation.inference import qwen25_vl
+
+    adapter, selection, manifest, actual = live_factory_files
+    before = selection.read_bytes(), manifest.read_bytes()
+    actual.update(compute_dtype="torch.float32", model_loading=FP32)
+    calls = []
+
+    def runner(*args, **kwargs):
+        calls.append(kwargs)
+        return SimpleNamespace(model=SimpleNamespace(hf_device_map={"": "cuda:0"}),
+                               protocol_metadata=lambda _: actual)
+
+    monkeypatch.setattr(qwen25_vl, "Qwen25VLRunner", runner)
+    service = load_live_service(adapter, selection, manifest, loading_profile=FP32)
+    assert calls[0]["loading_profile"] == FP32
+    assert service.info()["inference_protocol"]["compute_dtype"] == "torch.float32"
+    assert service.info()["loading_profile_matches_validation"] is False
+    assert (selection.read_bytes(), manifest.read_bytes()) == before
+
+
+@pytest.mark.parametrize("mutation", [
+    {"compute_dtype": "torch.float16"},
+    {"model_loading": {**FP32, "double_quant": True}},
+    {"prompt_sha256": "b" * 64},
+    {"generation_config": {"do_sample": True}},
+])
+def test_profile_does_not_allow_other_protocol_changes(live_factory_files, mutation):
+    adapter, selection, manifest, actual = live_factory_files
+    actual.update(compute_dtype="torch.float32", model_loading=FP32)
+    actual.update(mutation)
+    with pytest.raises(ValueError, match="protocol changed"):
+        load_live_service(adapter, selection, manifest, loading_profile=FP32)
+
+
+@pytest.mark.parametrize("profile", [
+    {**FP32, "dtype": "auto"}, {**FP32, "double_quant": "false"}, {},
+])
+def test_invalid_explicit_profile_stops_before_model_load(
+    live_factory_files, monkeypatch, profile,
+):
+    from vqa_explanation.inference import qwen25_vl
+
+    monkeypatch.setattr(qwen25_vl, "Qwen25VLRunner", lambda *a, **k: pytest.fail("No load"))
+    with pytest.raises(ValueError):
+        load_live_service(*live_factory_files[:3], loading_profile=profile)
+
+
+def test_cli_does_not_treat_null_profile_as_the_default(tmp_path, monkeypatch):
+    config = tmp_path / "demo.json"
+    config.write_text(json.dumps({"predictions": "pred.jsonl", "manifest": "manifest.json",
+                                  "selection": "selection.json"}), encoding="utf-8")
+    profile = tmp_path / "profile.yaml"
+    profile.write_text("null\n", encoding="utf-8")
+    monkeypatch.setattr(sys, "argv", ["run_demo", "--mode", "live", "--config", str(config),
+                                     "--adapter", str(tmp_path), "--loading-profile", str(profile)])
+    monkeypatch.setattr(run_demo, "load_live_service", lambda *a, **k: pytest.fail("No load"))
+    with pytest.raises(ValueError, match="Loading profile"):
+        run_demo.main()
+
+
+def test_replay_cannot_silently_ignore_loading_profile(monkeypatch):
+    monkeypatch.setattr(sys, "argv", ["run_demo", "--mode", "replay",
+                                     "--loading-profile", "unused.yaml"])
+    with pytest.raises(SystemExit) as error:
+        run_demo.main()
+    assert error.value.code == 2

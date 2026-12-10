@@ -1,0 +1,13 @@
+torch==2.11.0
+torchvision==0.26.0
+transformers==4.57.6
+huggingface-hub==0.36.0
+accelerate==1.14.0
+peft==0.20.0
+bitsandbytes==0.50.2
+Pillow==11.3.0
+numpy==2.2.6
+pyyaml==6.0.3
+filelock==3.19.1
+gradio==6.9.0
+spaces>=0.52.1,<=0.53.0
