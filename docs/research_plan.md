@@ -27,9 +27,7 @@ backend. Giữ profile triển khai được chọn rõ, không đổi kết qu�
 Ưu tiên tiếp theo là nhãn độc lập và hồ sơ bảo vệ; máy chủ GPU phục vụ
 liên tục vẫn cần môi trường triển khai riêng.
 
-Ngày 17/11 đã đưa bản Word/PDF chính vào
-[thư mục báo cáo](../reports/thesis/README.md) và chuẩn bị
-[gói triển khai web M1](deployment.md). Gói tài nguyên đã qua kiểm xem lại
+Ngày 17/11 đã chuẩn bị [gói triển khai web M1](deployment.md). Gói tài nguyên đã qua kiểm xem lại
 tại local. Còn bước nghiệm thu container và suy luận trên máy chủ GPU
 độc lập trước khi có thể bàn giao địa chỉ web hoạt động lâu dài.
 
@@ -82,11 +80,9 @@ chưa tính thảo luận. Thay ước tính bằng tốc độ đo ở 10 ảnh
   demo GPU mất phiên, chuyển sang các ca đã lưu và nói rõ đang xem lại.
   Lưu bản nộp, slide, mã nguồn đã ghim và minh chứng ở nơi có thể mở lại.
 
-[Bộ chuẩn bị bảo vệ ngày 19/11](../artifacts/defense_20261119/README.md)
-cập nhật hai bản Docs, giữ slide và minh chứng web FP32, bổ sung
-[hướng dẫn nói theo slide](../reports/presentation/huong_dan_thuyet_trinh.md).
-Bản rà phụ trợ 800 đầu ra vẫn dùng để kiểm lại; chưa thay nhãn độc lập.
-Thông tin hành chính để bổ sung sau theo yêu cầu của nhóm.
+Bản rà phụ trợ 800 đầu ra vẫn dùng để kiểm lại; hai lượt đánh giá độc lập
+đã hoàn tất và được báo cáo trong bản Google Docs. Slide bảo vệ được làm lại
+theo bản báo cáo này.
 
 Các mục phía dưới ghi lại thiết kế và thứ tự thực hiện thực nghiệm.
 

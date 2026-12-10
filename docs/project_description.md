@@ -226,14 +226,10 @@ Chênh lệch tính từ điểm chưa làm tròn. M1 vẫn có tương đồng 
 hơn hai nhánh bổ sung. Chưa có nhãn người để kết luận cải thiện mức hỗ trợ
 theo ảnh. Câu lỗi số học vẫn giữ trong mẫu số và prediction gốc.
 
-[Báo cáo chính](../reports/thesis/README.md) đã được cập nhật ở local ngày
-26/11/2026, có Word/PDF 41 trang với phương pháp, bảng M4 và trạng thái demo
-tích hợp. Google Docs/Drive chưa nhận bản cập nhật này. Markdown/HTML là bản thảo lịch sử,
-không dùng làm bản nộp hiện hành. [Tài liệu giải thích dự án](../reports/project_review/README.md)
-nêu quy trình, kết quả và các việc còn thiếu. Bảng test đã khóa ở
-`artifacts/final_test_20261031/metrics_semantic_20261031/metrics.csv`;
-[bộ chuẩn bị bảo vệ](../artifacts/defense_20261119/README.md) giữ các bản xuất
-và minh chứng để mở lại.
+Báo cáo chính được duy trì trên Google Docs của nhóm; các bản Word/PDF,
+Markdown và HTML xuất từ mã nguồn trước đây đã được gỡ khỏi kho.
+Bảng test đã khóa ở
+`artifacts/final_test_20261031/metrics_semantic_20261031/metrics.csv`.
 
 ## Dữ liệu cặp và đánh giá còn lại
 
@@ -295,8 +291,7 @@ M1 là bản demo theo checkpoint đã chọn từ validation, M3 là nhánh ngh
 
 Đóng góp đã triển khai gồm bộ cặp tiếng Việt có truy vết, phép so sánh
 chosen-SFT/DPO ba seed, các đối chứng và phân tích lỗi. Qwen/LoRA/DPO là
-phương pháp kế thừa. [Hướng dẫn trình bày](../reports/presentation/huong_dan_thuyet_trinh.md)
-phân biệt đóng góp, ý nghĩa của từng phép đo và các câu hỏi cần chuẩn bị.
+phương pháp kế thừa.
 Giới hạn hiện có: cả ba seed cùng bắt đầu từ một M1, bộ cặp tổng hợp chưa có thẩm định
 độc lập, annotation dịch và chưa biết mức trùng với dữ liệu pretraining.
 Cùng LR/epoch không đồng nghĩa cùng chi phí tính toán. Báo cả kết quả DPO

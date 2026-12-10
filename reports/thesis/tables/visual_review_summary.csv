@@ -1,5 +1,0 @@
-model,n,support_mean,correct_and_support2,unsupported_yes,human_ratings
-M0_PRETRAINED,200,1.125,70,58,False
-M1_SFT,200,1.29,94,24,False
-M2_SFT_CHOSEN,200,1.235,75,59,False
-M3_DPO,200,1.25,73,53,False

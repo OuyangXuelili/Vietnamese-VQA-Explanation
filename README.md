@@ -89,7 +89,6 @@ smoke 500 ảnh. Checkout mới xem [dữ liệu](docs/data_protocol.md) và
 | Hỏi ảnh mới và so sánh M0–M4 trong giao diện React | [Chạy demo trên Colab](web/README.md#demo-react-trên-colab) |
 | Xem so sánh M0–M4 và xuất trang kết quả miễn phí | [Trang đã triển khai](https://huggingface.co/spaces/Ouyangxuelili/vietnamese-vqa-explanation), [cách đóng gói](docs/deployment.md#dùng-thử-miễn-phí-trước) |
 | Chuyển web sang máy chủ GPU | [Triển khai](docs/deployment.md) |
-| Đọc báo cáo chính và bảng nguồn | [Báo cáo](reports/thesis/README.md) |
 | Kiểm và bàn giao một đợt sửa | [Harness](docs/harness.md) |
 
 Web M1 FP32 đã kiểm trên T4 ngày 18/11: 32 ảnh validation ngoài gallery,
@@ -106,11 +105,10 @@ riêng trên Drive; `/content` của Colab là ổ tạm. Source release có man
 và checksum, không chứa ảnh, trọng số hoặc credentials. Notebook có output
 là bằng chứng lịch sử riêng, không bị ghi đè khi cập nhật template.
 
-Bản rà phụ trợ đã có đủ 800 đầu ra trên 200 ảnh để kiểm lại; chưa thay hai
-lượt đánh giá độc lập. Báo cáo chính, bản giải thích dự án và
-[hướng dẫn trình bày](reports/presentation/huong_dan_thuyet_trinh.md) đã được
-cập nhật. Phần còn lại là nhãn độc lập, thông tin hành chính, tập bảo vệ và
-nghiệm thu máy chủ GPU nếu cần dịch vụ thường xuyên.
+Bản rà phụ trợ có đủ 800 đầu ra trên 200 ảnh để kiểm lại; hai lượt đánh giá
+độc lập đã hoàn tất. Báo cáo chính được duy trì trên Google Docs của nhóm; slide
+bảo vệ được làm lại theo bản báo cáo này. Phần còn lại là thẩm định độc lập bộ
+cặp ưu tiên và nghiệm thu máy chủ GPU nếu cần dịch vụ thường xuyên.
 [Kế hoạch](docs/research_plan.md) ghi phạm vi và điều kiện mở thí nghiệm tiếp theo.
 
 
