@@ -41,7 +41,9 @@ export function gpuStatusView(health: Health | null): GpuStatusView {
   let view: Omit<GpuStatusView, "quotaLabel" | "checkedAt">;
   switch (status) {
     case "live":
-      view = { label: "GPU sẵn sàng", detail: health?.message || "Có thể hỏi ảnh mới.", tone: "live", canInfer: true };
+      view = health?.busy
+        ? { label: "GPU đang bận", detail: "GPU đang trả lời một câu hỏi; câu mới cần đợi lượt này xong.", tone: "pending", canInfer: true }
+        : { label: "GPU sẵn sàng", detail: health?.message || "Có thể hỏi ảnh mới.", tone: "live", canInfer: true };
       break;
     case "checking":
       view = { label: "Đang kiểm tra GPU", detail: health?.message || "Đang kiểm tra phiên xử lý.", tone: "pending", canInfer: false };
@@ -70,6 +72,6 @@ export function gpuStatusView(health: Health | null): GpuStatusView {
     ? "Hạn mức: đã hết"
     : quota?.status === "available"
       ? (formatRemaining(quota.remaining_seconds) || "Hạn mức: đang có")
-      : "Hạn mức: chưa có dữ liệu từ dịch vụ";
+      : "";
   return { ...view, quotaLabel, checkedAt: formatCheckedAt(health?.checked_at) };
 }

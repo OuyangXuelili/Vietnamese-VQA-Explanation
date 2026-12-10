@@ -1,11 +1,8 @@
 import {
   MODEL_IDS,
-  MODEL_LABELS,
   type ImageInput,
   type ModelId,
   type Prediction,
-  type ResearchCase,
-  type ResearchGroup,
   type Session,
   type Turn,
 } from "./contracts";
@@ -16,53 +13,6 @@ export function newSession(): Session {
     title: "Cuộc trò chuyện mới",
     turns: [],
     draft: "",
-  };
-}
-export function savedSession(
-  item: ResearchCase,
-  group: ResearchGroup,
-): Session {
-  const image = {
-    src: item.image,
-    name: `Ảnh ${item.image_id}`,
-    sha256: item.original_image_sha256,
-    preview: true,
-  };
-  const models = group.models
-    .map((m) => m.id)
-    .filter((id) => item.outputs[id])
-    .sort((a, b) => Number(b === "m1") - Number(a === "m1"));
-  return {
-    ...newSession(),
-    title: item.question,
-    image,
-    savedCase: item,
-    savedGroup: group,
-    turns: [
-      {
-        id: crypto.randomUUID(),
-        question: item.question,
-        image,
-        models,
-        status: "done",
-        source: "saved",
-        results: models.map((model) => ({
-          model,
-          label: MODEL_LABELS[model],
-          status: "ok",
-          ...item.outputs[model]!,
-        })),
-        metadata: {
-          question_id: item.question_id,
-          group: group.id,
-          model_identities: group.models.map((m) => ({
-            id: m.id,
-            ...m.identity,
-          })),
-          protocols: group.models.map((m) => ({ id: m.id, ...m.protocol })),
-        },
-      },
-    ],
   };
 }
 export function badScript(text: string): boolean {
@@ -164,6 +114,7 @@ export function canCompare(session: Session, turn?: Turn): boolean {
   return (
     !!turn &&
     turn.status === "done" &&
+    turn.source === "live" &&
     !session.draft.trim() &&
     session.image?.sha256 === turn.image.sha256
   );

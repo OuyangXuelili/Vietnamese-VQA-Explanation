@@ -7,24 +7,36 @@ import {
   Columns2,
   ImagePlus,
   Image as ImageIcon,
+  History,
   MessageSquare,
   Plus,
   RefreshCw,
+  ScanEye,
   X,
 } from "lucide-react";
 import { MODEL_IDS, MODEL_LABELS, type ModelId } from "@/lib/contracts";
 import { gpuStatusView } from "@/lib/gpu-status";
 import { canExport, download, exportHtml, exportJson } from "@/lib/session";
 import { useWorkspace } from "@/lib/use-workspace";
+import type { View } from "@/lib/research";
+import Examples from "./examples";
+import Method from "./method";
 import ResultCard from "./result-card";
-import Research from "./research";
+import Results from "./results";
+
+const NAV: [View, string][] = [
+  ["results", "Kết quả"],
+  ["examples", "Ví dụ"],
+  ["ask", "Hỏi ảnh mới"],
+  ["method", "Phương pháp"],
+];
 
 export default function Workspace() {
   const {
     sessions,
     active,
-    view,
-    setView,
+    route,
+    navigate,
     health,
     data,
     loadError,
@@ -49,7 +61,10 @@ export default function Workspace() {
     cancelWaiting,
     chooseSession,
     addSession,
-    openSaved,
+    history,
+    historyError,
+    openHistory,
+    forgetHistory,
     attachFiles,
     send,
     compare,
@@ -60,35 +75,32 @@ export default function Workspace() {
     missingModels,
   } = useWorkspace();
   const gpu = gpuStatusView(health);
+  const view = route?.view;
+  const groupId = route?.group && data?.groups.some((g) => g.id === route.group)
+    ? route.group : data?.groups[0]?.id;
   return (
     <div className="app-shell">
       <a className="skip-link" href="#main-content">
         Đến nội dung chính
       </a>
       <header className="app-header">
-        <a href="/" className="brand" aria-label="VQA tiếng Việt, trang chính"
+        <a href="#ket-qua" className="brand" aria-label="Hỏi đáp ảnh tiếng Việt, trang kết quả"
           onClick={(e) => {
             if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
             e.preventDefault();
-            setView("chat");
+            navigate({ view: "results" });
           }}>
           <span className="brand-symbol">
-            <Columns2 aria-hidden="true" />
+            <ScanEye aria-hidden="true" />
           </span>
-          <strong>Trợ lý thị giác<span>VQA tiếng Việt</span></strong>
+          <strong>Hỏi đáp ảnh tiếng Việt<span>VQA có lời giải thích</span></strong>
         </a>
         <nav aria-label="Điều hướng chính">
-          {(
-            [
-              ["chat", "Hỏi đáp ảnh"],
-              ["research", "Nghiên cứu"],
-              ["about", "Về dự án"],
-            ] as const
-          ).map(([key, label]) => (
+          {NAV.map(([key, label]) => (
             <button
               key={key}
               aria-current={view === key ? "page" : undefined}
-              onClick={() => setView(key)}
+              onClick={() => navigate({ view: key, group: key === "results" || key === "examples" ? groupId : undefined })}
             >
               {label}
             </button>
@@ -104,7 +116,10 @@ export default function Workspace() {
           <i aria-hidden="true" />
           <span className="connection-copy">
             <strong>{gpu.label}</strong>
-            <small>{gpu.quotaLabel}{gpu.checkedAt ? ` · ${gpu.checkedAt}` : ""}</small>
+            <small>
+              {[gpu.quotaLabel, gpu.checkedAt && `Kiểm tra lúc ${gpu.checkedAt}`]
+                .filter(Boolean).join(" · ")}
+            </small>
           </span>
         </button>
       </header>
@@ -119,74 +134,42 @@ export default function Workspace() {
       )}
       <main
         id="main-content"
-        className={view === "chat" ? "workbench" : "document-view"}
+        className={view === "ask" ? "workbench" : "document-view"}
       >
-        {view === "research" &&
-          (data ? (
-            <Research data={data} onOpen={openSaved} />
+        {!view && <div className="loading-panel">Đang kết nối dịch vụ…</div>}
+        {(view === "results" || view === "examples") && (
+          data && groupId ? (
+            view === "results" ? (
+              <Results
+                data={data}
+                groupId={groupId}
+                onGroup={(id) => navigate({ view: "results", group: id })}
+                onExamples={(id) => navigate({ view: "examples", group: id })}
+              />
+            ) : (
+              <Examples
+                data={data}
+                groupId={groupId}
+                questionId={route?.question}
+                onRoute={(id, question) => navigate({ view: "examples", group: id, question })}
+              />
+            )
           ) : (
             <div className="loading-panel">
               {loadError || (health && !health.research_available
-                ? "Phiên này chưa có bộ kết quả nghiên cứu."
-                : "Đang tải kết quả nghiên cứu…")}
+                ? "Phiên này chưa có bộ kết quả đã lưu. Mở trang Hỏi ảnh mới nếu GPU đã sẵn sàng."
+                : "Đang tải kết quả đã lưu…")}
             </div>
-          ))}
-        {view === "about" && (
-          <section className="about-page">
-            <p className="eyebrow">Vietnamese VQA Explanation</p>
-            <h1>Hỏi về ảnh, hiểu thêm qua lời giải thích</h1>
-            <p>
-              Hệ thống trả lời câu hỏi tiếng Việt từ một bức ảnh, kèm lời giải
-              thích. Dự án so sánh mô hình Qwen2.5-VL-3B-Instruct gốc với các
-              phiên bản tinh chỉnh trên ViVQA-X.
-            </p>
-            <h2>Năm cấu hình, một nơi đối chiếu</h2>
-            <dl className="model-guide">
-              {MODEL_IDS.map((id) => (
-                <div key={id}>
-                  <dt>{MODEL_LABELS[id]}</dt>
-                  <dd>
-                    {
-                      {
-                        m0: "Mô hình gốc, chưa tinh chỉnh cho dữ liệu dự án.",
-                        m1: "Tinh chỉnh có giám sát với đáp án và lời giải thích tiếng Việt.",
-                        m2: "Tinh chỉnh tiếp với các phản hồi được chọn.",
-                        m3: "Tối ưu theo cặp phản hồi ưu tiên bằng DPO.",
-                        m4: "Thử nghiệm DPO kết hợp loss duy trì đáp án; chưa có test xác nhận.",
-                      }[id]
-                    }
-                  </dd>
-                </div>
-              ))}
-            </dl>
-            <h2>Cách sử dụng</h2>
-            <p>
-              Tải JPEG/PNG, chọn mô hình rồi đặt câu hỏi cụ thể. Mỗi lượt hỏi
-              dựa trên ảnh và câu hỏi hiện tại; lịch sử hiển thị không được đưa
-              vào ngữ cảnh mô hình. Khi GPU chưa kết nối, bạn có thể xem và so
-              sánh những kết quả đã lưu.
-            </p>
-            <h2>Giới hạn cần biết</h2>
-            <p>
-              Mô hình có thể trả lời sai hoặc giải thích không khớp ảnh. Hệ
-              thống chưa nhận diện vùng ảnh, không xác minh sự thật và không
-              dùng cho quyết định y tế hay an toàn. Ảnh xem trước trong ví dụ
-              không dùng làm đầu vào suy luận mới.
-            </p>
-            <p className="muted">
-              Hội thoại và ảnh tải lên chỉ giữ trong bộ nhớ phiên trình duyệt;
-              tải lại trang sẽ xóa lịch sử. Có thể xuất JSON hoặc HTML trước khi
-              đóng trang.
-            </p>
-          </section>
+          )
         )}
-        {view === "chat" && (
+        {view === "method" && <Method data={data} />}
+        {view === "ask" && (
           <>
             <section className="chat-panel" aria-labelledby="chat-title">
               <div className="panel-heading">
                 <div>
                   <MessageSquare aria-hidden="true" />
-                  <h1 id="chat-title">Hỏi đáp ảnh</h1>
+                  <h1 id="chat-title">Hỏi ảnh mới</h1>
                 </div>
                 <button
                   className="icon-button"
@@ -234,12 +217,51 @@ export default function Workspace() {
                 {!session?.turns.length && (
                   <div className="empty-chat">
                     <MessageSquare aria-hidden="true" />
-                    <h2>{session?.image ? "Đặt câu hỏi về ảnh này" : "Chọn ảnh để bắt đầu"}</h2>
-                    {health && !health.ready && data ? (
-                      <button className="saved-link" onClick={() => setView("research")}>
-                        Khám phá kết quả đã lưu
+                    <h2>
+                      {!gpu.canInfer ? "Cần GPU để hỏi ảnh mới"
+                        : session?.image ? "Đặt câu hỏi về ảnh này" : "Chọn ảnh để bắt đầu"}
+                    </h2>
+                    <p>
+                      {gpu.canInfer
+                        ? "Mỗi câu được trả lời trực tiếp trên GPU. Đây không phải kết quả thí nghiệm đã lưu."
+                        : gpu.detail}
+                    </p>
+                    {!gpu.canInfer && data ? (
+                      <button className="saved-link" onClick={() => navigate({ view: "examples", group: groupId })}>
+                        Xem ví dụ đã lưu
                       </button>
                     ) : null}
+                    {history.length > 0 && (
+                      <section className="history" aria-labelledby="history-title">
+                        <div className="history-head">
+                          <h3 id="history-title"><History aria-hidden="true" /> Lượt hỏi gần đây</h3>
+                          <button className="text-button" onClick={() => void forgetHistory()}>
+                            Xóa lịch sử
+                          </button>
+                        </div>
+                        <ul>
+                          {history.map((entry) => (
+                            <li key={entry.id}>
+                              <button onClick={() => openHistory(entry)}>
+                                <img src={entry.image.thumbnail} alt="" />
+                                <span>
+                                  <strong>{entry.question}</strong>
+                                  <small>
+                                    {entry.models.map((m) => MODEL_LABELS[m].split(" · ")[0]).join(", ")}
+                                    {" · "}
+                                    {new Date(entry.saved_at).toLocaleString("vi-VN")}
+                                  </small>
+                                </span>
+                              </button>
+                            </li>
+                          ))}
+                        </ul>
+                        <p className="history-note">
+                          Lịch sử chỉ lưu trên trình duyệt này, gồm ảnh thu nhỏ và kết quả; muốn hỏi lại cần tải ảnh gốc.
+                        </p>
+                      </section>
+                    )}
+                    {historyError && <p className="history-note" role="status">{historyError}</p>}
                   </div>
                 )}
                 {session?.turns.map((turn) => (
@@ -250,11 +272,7 @@ export default function Workspace() {
                         alt={`Ảnh cho câu hỏi: ${turn.question}`}
                       />
                       <div>
-                        <small>
-                          {turn.source === "saved"
-                            ? "Câu hỏi trong bộ validation"
-                            : "Bạn"}
-                        </small>
+                        <small>Bạn</small>
                         <p>{turn.question}</p>
                       </div>
                     </div>
@@ -287,8 +305,13 @@ export default function Workspace() {
                         <div className="turn-footer">
                           <span>
                             {turn.source === "saved"
-                              ? "Kết quả đã lưu"
-                              : "Suy luận trực tiếp"}
+                              ? typeof turn.metadata?.saved_at === "string"
+                                ? `Kết quả đã lưu lúc ${new Date(turn.metadata.saved_at).toLocaleString("vi-VN")}`
+                                : "Kết quả đã lưu"
+                              : Array.isArray(turn.metadata?.requests)
+                                  && (turn.metadata.requests.at(-1) as { cached?: boolean } | undefined)?.cached
+                                ? "Suy luận trực tiếp · máy chủ trả lại kết quả đã chạy cho cùng ảnh và câu hỏi"
+                                : "Suy luận trực tiếp"}
                           </span>
                           <details>
                             <summary>Thông tin lượt hỏi</summary>
@@ -411,11 +434,8 @@ export default function Workspace() {
                 </form>
                 <p id="composer-hint" className="composer-hint" role="status">
                   {readingImage ? "Đang đọc ảnh mới…"
-                    : gpu.canInfer ? "Enter để gửi · Shift + Enter để xuống dòng"
-                    : gpu.detail}
-                  {!readingImage && !gpu.canInfer && (
-                    <span className="status-meta">{gpu.quotaLabel}{gpu.checkedAt ? ` · Kiểm tra ${gpu.checkedAt}` : ""}</span>
-                  )}
+                    : gpu.canInfer ? "Enter để gửi, Shift + Enter để xuống dòng"
+                    : "Chưa gửi được câu hỏi khi chưa có GPU."}
                   {(session?.draft.length ?? 0) >= 450 && <span> · {session?.draft.length}/500</span>}
                 </p>
               </div>
@@ -475,7 +495,7 @@ export default function Workspace() {
                       <div className="image-caption">
                         <span>
                           {session.image.preview
-                            ? "Ảnh ví dụ · chỉ xem trước"
+                            ? "Ảnh thu nhỏ · chỉ xem trước"
                             : "Ảnh gốc đã chọn"}
                         </span>
                         {!busy && (
@@ -487,15 +507,6 @@ export default function Workspace() {
                       <div className="image-stage">
                         <img src={session.image.src} alt={session.image.name} />
                       </div>
-                      {session.savedCase && session.image.preview && (
-                        <div className="reference-block">
-                          <span className="eyebrow">
-                            Tham chiếu của bộ dữ liệu
-                          </span>
-                          <h3>{session.savedCase.reference_answer}</h3>
-                          <p>{session.savedCase.reference_explanations[0]}</p>
-                        </div>
-                      )}
                       <details className="image-details">
                         <summary>Thông tin ảnh</summary>
                         <p>{session.image.name}</p>
@@ -551,7 +562,7 @@ export default function Workspace() {
                       </label>
                     ))}
                   </fieldset>
-                  {last?.source === "live" && comparable && missingModels.length > 0 && (
+                  {comparable && missingModels.length > 0 && (
                     <button
                       className="button primary compare-button"
                       disabled={!gpu.canInfer || busy || readingImage}
@@ -563,7 +574,7 @@ export default function Workspace() {
                   )}
                   {comparable && compareError && <p className="input-error" role="alert">{compareError}</p>}
                   {comparable && !chosen.length && <p className="muted small">Chọn mô hình để xem kết quả.</p>}
-                  {comparable && last?.source === "live" && missingModels.length > 0 && !gpu.canInfer &&
+                  {comparable && missingModels.length > 0 && !gpu.canInfer &&
                     <p className="muted small">{gpu.detail}</p>}
                   {!comparable && (
                     <p className="muted small">
@@ -571,17 +582,13 @@ export default function Workspace() {
                         ? "Gửi câu hỏi đang nhập trước khi đối chiếu."
                         : session?.image?.sha256 !== last?.image.sha256
                           ? "Gửi ảnh mới trước khi đối chiếu."
-                          : "Mở một ví dụ hoặc gửi câu hỏi để bắt đầu."}
+                          : "Gửi một câu hỏi để bắt đầu đối chiếu."}
                     </p>
                   )}
                   {comparable && last && (
                     <>
                       <div className="compare-question">
-                        <small>
-                          {last.source === "saved"
-                            ? "Kết quả validation đã lưu"
-                            : "Ảnh và câu hỏi vừa gửi"}
-                        </small>
+                        <small>Ảnh và câu hỏi vừa gửi</small>
                         <p>{last.question}</p>
                       </div>
                       <div className="comparison-results">
