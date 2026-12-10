@@ -18,6 +18,8 @@ def main():
     parser.add_argument("--config", type=Path, required=True)
     parser.add_argument("--environment", type=Path, required=True)
     parser.add_argument("--adapter", type=Path, required=True)
+    parser.add_argument("--case-count", type=int, default=3)
+    parser.add_argument("--loading-profile", type=Path)
     parser.add_argument("--output-dir", type=Path, required=True)
     parser.add_argument("--inspect", action="store_true")
     parser.add_argument("--expected-plan-sha256")
@@ -26,7 +28,8 @@ def main():
     environment = load_environment(args.environment)
     plan = inspect_demo(*(config[key] for key in (
         "predictions", "manifest", "annotations")), environment["image_root"],
-        config["selection"], args.adapter, replay_count=config["examples"])
+        config["selection"], args.adapter, replay_count=config["examples"],
+        case_count=args.case_count, loading_profile=args.loading_profile)
     check_output_path(args.output_dir, plan)
     if args.inspect:
         print(json.dumps(plan, ensure_ascii=False, indent=2))

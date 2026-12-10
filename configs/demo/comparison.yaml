@@ -1,0 +1,112 @@
+schema: vqa_comparison_site_v1
+annotations:
+  path: data/processed/vivqax/image_disjoint_v1/validation.jsonl
+  sha256: 7f0b2b7d374d386030ddea50bc57d3e8e6c76e257e9fc4d1203bfb331b5f5b6e
+sample:
+  path: artifacts/human_evaluation/rubric_calibration_30_seed42_v1/sample.json
+  sha256: 002588e7447feb2cb4d41f708ef7b1dd71c0d21f59140925a42525e2b3b8b5dd
+image_root: data/raw/coco
+groups:
+- id: main_seed42
+  title: Nghiên cứu chính · M0–M3
+  note: Một seed huấn luyện 42, LR 1e-5 cho M2/M3. Bảng này không gộp ba seed và không
+    trộn đối chứng LR 5e-6. Đầu ra benchmark FP16 giữ nguyên; web hỏi ảnh mới dùng
+    FP32 đã nghiệm thu.
+  models:
+  - id: m0
+    label: M0 · Gốc
+    method: Backbone chưa fine-tune
+    experiment_id: M0_PRETRAINED
+    predictions:
+      path: artifacts/preference_v2/validation_seed42_20261016/validation/m0.jsonl
+      sha256: affb7e3d19e6e9afc629b256be6f7fdf1f2296558ee247ee306146f34dc8c191
+    manifest:
+      path: artifacts/preference_v2/validation_seed42_20261016/validation/m0.jsonl.manifest.json
+      sha256: f8ff87d144e72136314313dfa78d252f60050c62d157ff0f55ec85919f99b96c
+    metrics:
+      path: artifacts/preference_v2/validation_seed42_20261016/semantic/m0_metrics.json
+      sha256: e18203111b57e1d5049d25a7f1c87607fc4c8849f948d861329fd52bd1564d49
+  - id: m1
+    label: M1 · SFT
+    method: SFT toàn bộ train, checkpoint 3683
+    experiment_id: M1_SFT
+    predictions:
+      path: artifacts/preference_v2/validation_seed42_20261016/validation/m1.jsonl
+      sha256: f95a39d3ff6835a8bdc27f9138edd8ff21e56f5b3864ae562077ee3320325c68
+    manifest:
+      path: artifacts/preference_v2/validation_seed42_20261016/validation/m1.jsonl.manifest.json
+      sha256: d7f17252b6958e016a19ee66ad71c94a5088ce11a8e35f7d3eef4d393df6fc95
+    metrics:
+      path: artifacts/preference_v2/validation_seed42_20261016/semantic/m1_metrics.json
+      sha256: 4985b2f053efffca76062c7dcb0b959159ceb1f7b6ad8cb460a3de689ad11a36
+  - id: m2
+    label: M2 · SFT chosen
+    method: Học tiếp trên câu trả lời được chọn
+    experiment_id: M2_SFT_CHOSEN
+    predictions:
+      path: artifacts/preference_v2/validation_seed42_20261016/validation/m2.jsonl
+      sha256: bfb50e7cca1b4aa92b63a4db1461898fb72faf1eab81c41767e90b9ca6cc93ef
+    manifest:
+      path: artifacts/preference_v2/validation_seed42_20261016/validation/m2.jsonl.manifest.json
+      sha256: 7b7ba3a5d3739fb71c9001f2a6477a9f84a77e03b26c975469c03aea0fd01c18
+    metrics:
+      path: artifacts/preference_v2/validation_seed42_20261016/semantic/m2_metrics.json
+      sha256: 9c37a40784d15af35a4677c8209ff1e80d7f69ab69c8c5374ed556b1fcb1edb0
+  - id: m3
+    label: M3 · DPO
+    method: Học ưu tiên với reference M1 cố định
+    experiment_id: M3_DPO
+    predictions:
+      path: artifacts/preference_v2/validation_seed42_20261016/validation/m3.jsonl
+      sha256: 8ce85d0563a81d9cc6b0da843a084ee6c00094da1da80271561f2dacc82001b2
+    manifest:
+      path: artifacts/preference_v2/validation_seed42_20261016/validation/m3.jsonl.manifest.json
+      sha256: 331a45699157dfece9a995ba486438c9eda736ebd4632d29de26ac40777aead5
+    metrics:
+      path: artifacts/preference_v2/validation_seed42_20261016/semantic/m3_metrics.json
+      sha256: 72f4d32c1f0277035366a912a62164d18736641e6025f6492ec48f32fdd861ef
+- id: answer_preservation
+  title: Thử nghiệm nâng cấp · M1/M3/M4
+  note: M1, M3 và M4 được xuất lại trong cùng lượt kiểm với profile legacy_fp16. M4
+    chỉ có một seed và validation, chưa có test xác nhận. Bảng và ví dụ không trộn
+    với nhóm nghiên cứu chính.
+  models:
+  - id: m1
+    label: M1 · SFT
+    method: SFT toàn bộ train, checkpoint 3683
+    experiment_id: M1_SFT
+    predictions:
+      path: artifacts/answer_preservation_20261105/validation_execution/validation_20261107/m1.jsonl
+      sha256: b3901e9e16079081b78307a1cba3e9e19e7cc5187df71141f6aa8bc4523a7bbc
+    manifest:
+      path: artifacts/answer_preservation_20261105/validation_execution/validation_20261107/m1.jsonl.manifest.json
+      sha256: d0b8b81bc5dbea04a369c800e3248f659b461ecd455f3b5eccf263394b7c85f2
+    metrics:
+      path: artifacts/answer_preservation_20261105/validation_execution/validation_20261107/m1_metrics.json
+      sha256: 47a170804c8ac0cb2e9130114c049442f3eca4d6416a810f891ec92a85a6ab05
+  - id: m3
+    label: M3 · DPO
+    method: Học ưu tiên với reference M1 cố định
+    experiment_id: M3_DPO
+    predictions:
+      path: artifacts/answer_preservation_20261105/validation_execution/validation_20261107/m3.jsonl
+      sha256: 2875dda3eece2eec5a33fc469798ad9af7402b24d92b58852f7064ee423f85eb
+    manifest:
+      path: artifacts/answer_preservation_20261105/validation_execution/validation_20261107/m3.jsonl.manifest.json
+      sha256: 663e310f9a1a977b92a5d31e10b00b7b7150a7d4923dc92d0fe9c0051df2984f
+    metrics:
+      path: artifacts/answer_preservation_20261105/validation_execution/validation_20261107/m3_metrics.json
+      sha256: 57e3865330931fa9a5d5a94028f18dd913a975f7e38568a5ed3483c7de936f01
+  - id: m4
+    label: M4 · DPO + NLL
+    method: DPO thêm loss trên token đáp án
+    experiment_id: M4_DPO_ANSWER
+    predictions:
+      path: artifacts/answer_preservation_20261105/validation_execution/validation_20261107/m4.jsonl
+      sha256: dc7ea5046115e4f275b5556282153259b6040f449c5ea7984d1814d829df6bc4
+    manifest:
+      path: artifacts/answer_preservation_20261105/validation_execution/validation_20261107/m4.jsonl.manifest.json
+      sha256: eb131bbd5aa557892723bec0c689c9067a76a0906e69a00d96289f1ecf4c1710
+    metrics:
+      path: artifacts/answer_preservation_20261105/validation_execution/validation_20261107/m4_metrics.json
+      sha256: 30b9c06966caca48c7e58e892cb518e345d623aa16f619c1ffa1d61e0a8e3601

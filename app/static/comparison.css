@@ -1,0 +1,211 @@
+.comparison-page {
+  background: var(--surface);
+  color: var(--ink);
+  font-family: var(--font-ui);
+  font-size: 15px;
+  line-height: 1.6;
+}
+.comparison-page .topbar {
+  width: calc(100% - 64px);
+  max-width: 1320px;
+  height: 64px;
+  margin: 0 auto;
+  padding: 0;
+  background: var(--surface);
+}
+.comparison-page .brand {
+  gap: 16px;
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+.comparison-page .brand-caption {
+  margin: 0;
+  padding-left: 16px;
+  border-left: 1px solid var(--line);
+  font-size: 14px;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.page-nav { display: flex; flex-wrap: wrap; gap: 24px; }
+.page-nav a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 8px 0;
+  color: var(--secondary);
+  text-decoration: none;
+  font-size: 14px;
+  border-bottom: 2px solid transparent;
+}
+.page-nav a[aria-current] { color: var(--ink); border-color: var(--ink); }
+.comparison-shell { max-width: 1384px; margin: 0 auto; padding: 32px 32px 24px; }
+.comparison-heading { margin-bottom: 24px; }
+.comparison-heading h1 {
+  margin: 0;
+  font-family: var(--font-ui);
+  font-size: 32px;
+  font-weight: 500;
+  line-height: 1.25;
+  letter-spacing: 0;
+}
+.comparison-heading p { margin: 8px 0 0; color: var(--secondary); }
+.study-panel, .case-workspace {
+  display: grid;
+  grid-template-columns: 248px minmax(0, 1fr);
+  gap: 32px;
+  align-items: start;
+}
+.study-panel { padding: 24px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.study-metrics { min-width: 0; }
+.comparison-shell h2 { font-size: 17px; line-height: 1.4; font-weight: 500; letter-spacing: 0; }
+.study-controls h2 { margin: 0 0 12px; }
+.study-controls select, #case-search {
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 16px;
+}
+#study-scope { margin: 12px 0 4px; color: var(--secondary); font-size: 13px; line-height: 1.6; }
+.protocol-note, .metric-note, .sample-note, .study-note { color: var(--secondary); font-size: 13px; line-height: 1.6; }
+.protocol-note summary { color: var(--secondary); }
+.study-note { margin: 0 0 8px; }
+.table-scroll { overflow-x: auto; padding: 0 2px 2px; margin: 0 -2px; }
+.comparison-page table { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
+.comparison-page caption { margin: 0 0 12px; text-align: left; font-size: 13px; color: var(--secondary); }
+.comparison-page th, .comparison-page td { padding: 8px 12px; text-align: right; white-space: nowrap; border-bottom: 1px solid var(--line); }
+.comparison-page th { background: var(--surface-subtle); color: var(--secondary); font-size: 12px; font-weight: 500; }
+.comparison-page th:first-child, .comparison-page td:first-child { padding-left: 12px; text-align: left; }
+.comparison-page td:first-child { min-width: 216px; }
+.comparison-page td { height: 44px; }
+.comparison-page abbr { text-decoration: none; }
+.metric-note { margin: 12px 0 0; }
+.case-workspace { margin-top: 32px; }
+.case-sidebar { min-width: 0; }
+.case-sidebar h2 { margin: 0 0 8px; }
+.sample-note { margin: 0 0 16px; }
+.case-sidebar label { display: block; margin: 0 0 8px; font-size: 13px; }
+#case-count, .case-id, #case-position { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+#case-count { margin: 12px 0 8px; }
+.case-list { display: grid; gap: 4px; max-height: 616px; overflow-y: auto; padding: 4px; margin: 0 -4px; }
+.case-item {
+  width: 100%;
+  min-height: 80px;
+  padding: 8px 12px;
+  border: 0;
+  border-left: 2px solid transparent;
+  border-radius: 0;
+  background: var(--surface);
+  color: var(--ink);
+  text-align: left;
+  font: inherit;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.case-item:hover { background: var(--surface-subtle); }
+.case-item[aria-current="true"] { background: var(--accent-soft); border-left-color: var(--accent); }
+.case-item span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.case-item small { display: block; margin-top: 4px; color: var(--muted); font-size: 12px; }
+.case-main { min-width: 0; }
+.case-image-panel { display: grid; grid-template-columns: minmax(0, 42%) minmax(0, 1fr); gap: 24px; align-items: start; }
+.case-figure { margin: 0; background: var(--surface-subtle); }
+.case-image-panel img { display: block; width: 100%; height: 280px; object-fit: contain; }
+.case-question-panel { min-width: 0; padding: 4px 0; }
+.case-id { margin: 0 0 12px; font-family: var(--font-ui); }
+.case-image-panel h2 { margin: 0 0 16px; font-size: 23px; line-height: 1.45; font-weight: 500; }
+.comparison-page summary { min-height: 44px; padding: 12px 0; cursor: pointer; color: var(--accent); font-size: 13px; }
+.reference { border-top: 1px solid var(--line); font-size: 14px; }
+.reference p { margin: 0 0 12px; overflow-wrap: anywhere; white-space: pre-wrap; }
+.case-navigation { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: 16px 0 24px; }
+.case-navigation .secondary-button {
+  min-height: 44px;
+  padding: 8px 16px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  color: var(--ink);
+  background: var(--surface);
+  font-size: 13px;
+  font-weight: 400;
+}
+.case-navigation .secondary-button:hover:not(:disabled) { background: var(--surface-subtle); border-color: var(--muted); }
+.output-cards { border-top: 1px solid var(--border-strong); }
+.output-card { display: grid; grid-template-columns: 156px 156px minmax(0, 1fr); gap: 24px; padding: 20px 0; border-bottom: 1px solid var(--line); }
+.output-card h3 { margin: 0 0 8px; font-size: 16px; font-weight: 500; line-height: 1.5; }
+.model-method { margin: 0; color: var(--secondary); font-size: 12px; line-height: 1.6; }
+.output-caption { margin: 0 0 8px; color: var(--muted); font-size: 12px; }
+.output-answer { margin: 0 0 8px; color: var(--ink); font-size: 18px; line-height: 1.5; font-weight: 500; overflow-wrap: anywhere; white-space: pre-wrap; }
+.em-label { display: block; color: var(--secondary); font-size: 12px; }
+.output-explanation { margin: 0; font-size: 15px; line-height: 1.65; overflow-wrap: anywhere; white-space: pre-wrap; }
+.output-meta { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 16px; margin-top: 8px; }
+.output-meta .output-caption { margin: 0; }
+.output-card details { min-width: 0; font-size: 12px; }
+.output-card summary { min-height: 44px; padding: 12px 0; font-size: 12px; }
+.output-card details[open] { width: 100%; }
+.output-card pre { margin: 0; padding: 12px; max-height: 280px; overflow: auto; background: var(--surface-subtle); border: 1px solid var(--line); border-radius: 4px; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12px; line-height: 1.6; }
+.method-panel { margin-top: 32px; padding-top: 24px; border-top: 1px solid var(--line); max-width: 1040px; color: var(--secondary); font-size: 13px; line-height: 1.7; }
+.method-panel h2 { margin: 0 0 12px; color: var(--ink); }
+.method-panel p { margin: 0 0 12px; }
+.source-record { padding: 12px 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+.source-record p { margin: 4px 0; }
+.comparison-shell a { color: var(--accent); }
+.comparison-shell footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px 24px; margin-top: 32px; padding-top: 16px; border-top: 1px solid var(--line); color: var(--muted); font-size: 12px; }
+.comparison-page :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+[hidden] { display: none !important; }
+@media (max-width: 1100px) {
+  .study-panel, .case-workspace { grid-template-columns: 224px minmax(0, 1fr); gap: 24px; }
+  .output-card { grid-template-columns: 128px 128px minmax(0, 1fr); gap: 16px; }
+  .case-image-panel img { height: 240px; }
+  .case-image-panel h2 { font-size: 20px; }
+}
+@media (max-width: 900px) {
+  .comparison-page .brand-caption { display: none; }
+  .study-panel { grid-template-columns: 1fr; gap: 20px; }
+  .study-controls { display: grid; grid-template-columns: 1fr 1fr; column-gap: 24px; align-items: start; }
+  .study-controls h2 { grid-column: 1 / -1; }
+  #study-scope { margin-top: 0; }
+  .protocol-note { grid-column: 1 / -1; }
+  .case-workspace { grid-template-columns: 1fr; }
+  .case-sidebar { border-bottom: 1px solid var(--line); padding-bottom: 16px; }
+  .case-list { max-height: 176px; }
+}
+@media (max-width: 600px) {
+  .comparison-page .topbar { width: calc(100% - 32px); height: auto; min-height: 64px; flex-wrap: wrap; gap: 8px 16px; padding: 8px 0; }
+  .page-nav { gap: 16px; }
+  .page-nav a { font-size: 13px; }
+  .comparison-shell { padding: 24px 16px; }
+  .comparison-heading h1 { font-size: 28px; }
+  .comparison-heading p { font-size: 14px; }
+  .study-controls { display: block; }
+  #study-scope { margin-top: 12px; }
+  .comparison-page table { min-width: 600px; }
+  .case-image-panel { display: flex; flex-direction: column; gap: 16px; }
+  .case-figure { width: 100%; }
+  .case-image-panel img { height: 256px; }
+  .case-image-panel h2 { font-size: 21px; }
+  .output-card { grid-template-columns: 1fr; gap: 16px; }
+  .model-identity { display: flex; align-items: baseline; gap: 16px; }
+  .output-card h3 { margin-bottom: 0; flex-shrink: 0; }
+  .output-answer { font-size: 18px; }
+  .output-explanation { font-size: 16px; }
+}
+
+.study-metrics > summary { font-size: 15px; font-weight: 500; }
+.study-metrics[open] > summary { margin-bottom: 12px; }
+
+.case-picker > summary { color: var(--accent); font-size: 14px; }
+.case-picker[open] > summary { margin-bottom: 8px; }
+@media (min-width: 1120px) {
+  #case-detail { display: grid; grid-template-columns: minmax(220px, 34%) minmax(0, 1fr); gap: 24px; align-items: start; }
+  .case-visual { position: sticky; top: 20px; min-width: 0; }
+  .case-image-panel { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .case-image-panel img { height: 256px; }
+  .case-image-panel h2 { font-size: 20px; }
+  .output-card { grid-template-columns: 92px minmax(0, 1fr); gap: 8px 16px; padding: 20px 0; }
+  .output-card .model-identity { grid-row: span 2; }
+  .output-card .explanation-cell { grid-column: 2; }
+}

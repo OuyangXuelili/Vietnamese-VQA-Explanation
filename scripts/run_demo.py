@@ -9,6 +9,7 @@ import yaml
 from vqa_explanation.demo.colab import proxy_policy
 from vqa_explanation.demo.service import ReplayService, load_live_service
 from vqa_explanation.utils.environment import load_environment, project_root
+from vqa_explanation.utils.model_loading import validate_loading_profile
 
 
 def resolve_path(value: str) -> Path:
@@ -44,6 +45,11 @@ def main():
     parser.add_argument("--environment", type=Path,
                         default=resolve_path("configs/environments/local_full.yaml"))
     parser.add_argument("--adapter", type=Path, help="M1 checkpoint directory in the GPU runtime")
+    parser.add_argument("--loading-profile", type=Path,
+                        help="Explicit deployment profile; keep benchmark evidence unchanged")
+    parser.add_argument("--comparison-dir", type=Path,
+                        default=os.getenv("VQA_COMPARISON_SITE"),
+                        help="Verified saved-result site, separate from model assets")
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=7860)
     parser.add_argument("--colab-origin", help="Exact private proxyPort HTTPS origin")
@@ -53,6 +59,8 @@ def main():
         parser.error("Provide both the private Colab proxy and output-frame origins")
     if args.colab_origin and args.mode != "live":
         parser.error("Colab proxy mode requires live inference")
+    if args.loading_profile and args.mode != "live":
+        parser.error("A loading profile requires live inference")
     settings = launch_settings(args.host, args.port, args.colab_origin, args.colab_frame_origin)
     config = yaml.safe_load(args.config.read_text(encoding="utf-8"))
     predictions = resolve_path(config["predictions"])
@@ -65,13 +73,18 @@ def main():
     else:
         if args.adapter is None:
             parser.error("Live mode requires --adapter; never train/load on CPU implicitly")
-        service = load_live_service(args.adapter, resolve_path(config["selection"]), manifest)
+        profile = (validate_loading_profile(yaml.safe_load(
+            args.loading_profile.read_text(encoding="utf-8")))
+                   if args.loading_profile else None)
+        service = load_live_service(args.adapter, resolve_path(config["selection"]), manifest,
+                                    loading_profile=profile)
     import uvicorn
 
     from vqa_explanation.demo.web import create_app
 
     print(f"Demo mode: {service.mode}; http://{args.host}:{args.port}; no training", flush=True)
-    uvicorn.run(create_app(service, **settings), host=args.host, port=args.port, workers=1,
+    app = create_app(service, comparison_dir=args.comparison_dir, **settings)
+    uvicorn.run(app, host=args.host, port=args.port, workers=1,
                 access_log=False, proxy_headers=False)
 
 

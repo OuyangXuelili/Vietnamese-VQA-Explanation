@@ -35,3 +35,12 @@ wandb/
 notebooks/archive/*_with_outputs_*.ipynb
 .DS_Store
 Thumbs.db
+
+# Frontend local
+/web/node_modules/
+/web/.next/
+/web/out/
+/web/coverage/
+/web/*.tsbuildinfo
+/web/.env*
+!/web/.env.example

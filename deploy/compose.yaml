@@ -1,0 +1,48 @@
+services:
+  vqa:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+      target: workspace_gpu
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+    ports:
+      - "127.0.0.1:${VQA_DEMO_PORT:-7860}:7860"
+    environment:
+      VQA_DEMO_PASSWORD: ${VQA_DEMO_PASSWORD:?Set a demo password}
+      VQA_DEMO_MODE: live
+      VQA_DEMO_ASSETS: /assets
+    volumes:
+      - type: bind
+        source: ${VQA_DEMO_ASSETS:?Set the absolute path to verified demo assets}
+        target: /assets
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${VQA_COMPARISON_DIR:?Set the absolute path to verified comparison results}
+        target: /comparison
+        read_only: true
+        bind:
+          create_host_path: false
+      - hf_cache:/cache/hf
+    read_only: true
+    tmpfs:
+      - /tmp:size=256m,mode=1777
+    init: true
+    restart: unless-stopped
+    stop_grace_period: 120s
+    healthcheck:
+      test: ["CMD", "python", "scripts/check_demo_health.py", "--workspace"]
+      interval: 30s
+      timeout: 20s
+      retries: 3
+      start_period: 10m
+
+volumes:
+  hf_cache:

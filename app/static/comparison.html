@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="Đối chiếu kết quả hỏi đáp ảnh tiếng Việt của các mô hình M0–M4.">
+  <title>VQA — So sánh mô hình</title>
+  <link rel="stylesheet" href="assets/theme.css">
+  <link rel="stylesheet" href="assets/demo.css">
+  <link rel="stylesheet" href="assets/comparison.css">
+  <script src="assets/comparison.js" defer></script>
+</head>
+<body class="comparison-page">
+  <a class="skip-link" href="#comparison-main">Đến phần so sánh</a>
+  <header class="topbar">
+    <a class="brand" href="./" aria-label="VQA — So sánh mô hình">
+      <span>VQA</span><span class="brand-caption">Hỏi đáp ảnh tiếng Việt</span>
+    </a>
+    <nav class="page-nav" aria-label="Chức năng">
+      <a href="./" aria-current="page">So sánh mô hình</a>
+      <a id="live-link" hidden>Hỏi ảnh mới · M1</a>
+    </nav>
+  </header>
+  <main class="comparison-shell" id="comparison-main" tabindex="-1">
+    <div class="comparison-heading">
+      <h1>So sánh mô hình</h1>
+      <p>Đáp án và lời giải thích trên cùng một ảnh, cùng một câu hỏi</p>
+    </div>
+    <p id="load-status" role="status">Đang đọc kết quả…</p>
+    <div id="comparison-content" hidden>
+      <section class="study-panel" aria-labelledby="study-heading">
+        <div class="study-controls">
+          <h2 id="study-heading">Thí nghiệm</h2>
+          <label class="sr-only" for="study">Nhóm thí nghiệm</label>
+          <select id="study"></select>
+          <p id="study-scope"></p>
+          <details class="protocol-note">
+            <summary>Phạm vi thí nghiệm</summary>
+            <p id="study-note"></p>
+          </details>
+        </div>
+        <details class="study-metrics">
+          <summary>Chỉ số trên toàn bộ validation</summary>
+          <div class="table-scroll" tabindex="0" role="region" aria-label="Bảng chỉ số toàn validation">
+            <table>
+              <caption id="metrics-caption"></caption>
+              <thead><tr>
+                <th scope="col">Mô hình</th>
+                <th scope="col"><abbr title="Tỷ lệ đáp án khớp hoàn toàn">EM</abbr></th>
+                <th scope="col">Token F1</th>
+                <th scope="col">ROUGE-L</th>
+                <th scope="col">BERTScore</th>
+              </tr></thead>
+              <tbody id="metrics-body"></tbody>
+            </table>
+          </div>
+          <p class="metric-note">Điểm nhân 100. EM và Token F1 đo đáp án; ROUGE-L và BERTScore đo tương đồng lời giải thích. Các chỉ số này chưa xác nhận giải thích đúng theo ảnh.</p>
+        </details>
+      </section>
+      <section class="case-workspace" aria-labelledby="examples-heading">
+        <aside class="case-sidebar">
+          <h2 id="examples-heading">Đối chiếu theo ảnh</h2>
+          <p id="sample-note" class="sample-note"></p>
+          <details class="case-picker"><summary>Chọn câu hỏi khác</summary>
+          <label for="case-search">Tìm câu hỏi hoặc ID</label>
+          <input id="case-search" type="search" placeholder="Câu hỏi hoặc ID" autocomplete="off">
+          <p id="case-count" role="status"></p>
+          <div id="case-list" class="case-list" aria-label="Danh sách câu hỏi"></div>
+          </details>
+        </aside>
+        <div class="case-main">
+          <p id="empty-search" hidden>Không có câu hỏi phù hợp. Thử từ khóa khác.</p>
+          <div id="case-detail">
+            <div class="case-visual">
+            <article class="case-image-panel">
+              <figure class="case-figure">
+                <img id="case-image" alt="Ảnh dùng để đối chiếu câu trả lời" width="640" height="480">
+              </figure>
+              <div class="case-question-panel">
+                <p id="case-id" class="case-id"></p>
+                <h2 id="case-question"></h2>
+                <details class="reference">
+                  <summary>Đáp án và giải thích tham chiếu</summary>
+                  <p id="reference-answer"></p>
+                  <p id="reference-explanation"></p>
+                </details>
+              </div>
+            </article>
+            <div class="case-navigation">
+              <button id="previous" class="secondary-button">Ảnh trước</button>
+              <span id="case-position" role="status"></span>
+              <button id="next" class="secondary-button">Ảnh tiếp</button>
+            </div>
+            </div>
+            <div id="output-cards" class="output-cards"></div>
+          </div>
+        </div>
+      </section>
+      <section class="method-panel">
+        <h2>Cách đọc kết quả</h2>
+        <p>Ví dụ dùng mẫu 30 ảnh validation đã khóa bằng seed lấy mẫu 42. Seed huấn luyện của các mô hình trong trang này cũng là 42; hai seed có vai trò khác nhau. M0 và M1 là baseline dùng chung. Các lần huấn luyện seed 43/44 của nghiên cứu chính được phân tích trong báo cáo, không gộp vào bảng một seed ở trên.</p>
+        <p>M4 là thử nghiệm thăm dò một seed trên validation. Chưa có kết quả test M4 hoặc đủ nhãn người độc lập để kết luận lợi thế về mức hỗ trợ theo ảnh. Đầu ra có lỗi ký tự được đánh dấu trong ô trả lời; bản gốc và chỉ số được giữ nguyên trong chi tiết, kể cả câu sai.</p>
+        <details>
+          <summary>Nguồn và cấu hình suy luận</summary>
+          <div id="source-info"></div>
+          <a id="provenance-download" download="provenance.json">Tải hồ sơ nguồn</a>
+        </details>
+      </section>
+    </div>
+    <noscript><p>Cần bật JavaScript để chọn ảnh và đối chiếu kết quả.</p></noscript>
+    <footer>
+      <span>Vietnamese VQA Explanation · Kết quả nghiên cứu</span>
+      <span>Dữ liệu <a href="https://github.com/duongtruongbinh/ViVQA-X" rel="noreferrer">ViVQA-X</a> · ảnh <a href="https://cocodataset.org/" rel="noreferrer">COCO</a> · mô hình <a href="https://huggingface.co/Qwen/Qwen2.5-VL-3B-Instruct" rel="noreferrer">Qwen2.5-VL</a></span>
+    </footer>
+  </main>
+</body>
+</html>

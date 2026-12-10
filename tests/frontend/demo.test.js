@@ -325,3 +325,20 @@ test('a recoverable GPU error keeps the session ready for a new request', async 
   await h.element('ask').listeners.click();
   assert.equal(h.element('answer').textContent, 'xanh');
 });
+
+
+test('script errors are not shown as valid answers and the original can still be inspected', async () => {
+  const h = await page();
+  const invalid = {...result, answer: 'ghế\u30d9\u30f3', explanation: 'màu xanh\ufffd',
+    raw_output: 'Đáp án: ghế\u30d9\u30f3\nGiải thích: màu xanh\ufffd'};
+  const original = JSON.stringify(invalid);
+  h.context.show(invalid);
+  assert.match(h.element('answer').textContent, /lỗi ký tự/);
+  assert.match(h.element('explanation').textContent, /lỗi ký tự/);
+  assert.ok(!h.element('result-announcement').textContent.includes('\u30d9'));
+  assert.equal(h.element('raw').textContent, invalid.raw_output);
+  await h.element('copy-result').listeners.click();
+    assert.ok(!h.copied[0].includes(String.fromCodePoint(0x30d9)));
+  assert.match(h.copied[0], /lỗi ký tự/);
+  assert.equal(JSON.stringify(invalid), original);
+});
