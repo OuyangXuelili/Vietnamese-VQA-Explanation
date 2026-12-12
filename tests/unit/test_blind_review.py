@@ -11,9 +11,11 @@ from vqa_explanation.evaluation.blind_review import (
     cohen_kappa,
     freeze_sample,
     prepare_blind_review,
+    prepare_overlap_subset,
     render_blind_editor,
     select_sample,
     summarize_blind_review,
+    summarize_overlap_agreement,
 )
 from vqa_explanation.evaluation.comparison import EXPERIMENT_IDS
 from vqa_explanation.utils.run_provenance import sha256_file
@@ -423,3 +425,54 @@ const rows=(await first.exported().text()).trim().split(/\r?\n/).map(JSON.parse)
 assert.equal(rows.length,source.length);
 rows.forEach((row,i)=>assert.equal(row.prediction_explanation,source[i].prediction_explanation));
 """)
+
+
+def test_overlap_subset_keeps_blinded_entries_and_scores_agreement(blind_bundle, tmp_path):
+    overlap = prepare_overlap_subset(blind_bundle, tmp_path / "overlap", count=2)
+    source = {r["entry_id"]: r for r in read_jsonl(blind_bundle / "rater2/blank_ratings.jsonl")}
+    subset = list(read_jsonl(overlap / "rater2/blank_ratings.jsonl"))
+    assert len(subset) == 2 * len(EXPERIMENT_IDS)
+    assert all(row == source[row["entry_id"]] for row in subset)
+    images = sorted(p.name for p in (overlap / "images").iterdir())
+    assert len(images) == 2
+    assert all(sha256_file(overlap / "images" / n) == sha256_file(blind_bundle / "images" / n)
+               for n in images)
+    assert not (overlap / "rater1").exists()
+    page = (overlap / "rater2/index.html").read_text("utf-8")
+    assert not any(role in page for role in EXPERIMENT_IDS)
+    with pytest.raises(FileExistsError):
+        prepare_overlap_subset(blind_bundle, overlap, count=2)
+
+    files = ratings(blind_bundle)
+    full_rows = {r["entry_id"]: r for r in read_jsonl(files["rater2"])}
+    second = tmp_path / "rater2_overlap.jsonl"
+    write_jsonl(second, [full_rows[row["entry_id"]] for row in subset])
+    report = summarize_overlap_agreement(blind_bundle, files["rater1"], overlap, second)
+    assert report["overlap_images"] == 2
+    assert report["overlap_outputs"] == 2 * len(EXPERIMENT_IDS)
+    assert report["agreement"]["M3_DPO"]["explanation_support"] == pytest.approx(1)
+
+    with pytest.raises(ValueError, match="distinct independent"):
+        summarize_overlap_agreement(blind_bundle, files["rater1"], overlap,
+                                    _relabel(second, "rater1"))
+    with pytest.raises(ValueError, match="cover every"):
+        write_jsonl(tmp_path / "short.jsonl", [full_rows[subset[0]["entry_id"]]])
+        summarize_overlap_agreement(blind_bundle, files["rater1"], overlap,
+                                    tmp_path / "short.jsonl")
+    (overlap / "private/model_key.jsonl").write_text("{}\n", "utf-8")
+    with pytest.raises(ValueError, match="bundle changed"):
+        summarize_overlap_agreement(blind_bundle, files["rater1"], overlap, second)
+
+
+def _relabel(path, reviewer):
+    rows = [{**row, "reviewer": reviewer} for row in read_jsonl(path)]
+    target = path.with_name(f"{reviewer}_relabel.jsonl")
+    write_jsonl(target, rows)
+    return target
+
+
+def test_overlap_subset_requires_blank_test_source(blind_bundle, tmp_path):
+    with pytest.raises(ValueError, match="smaller"):
+        prepare_overlap_subset(blind_bundle, tmp_path / "all", count=3)
+    with pytest.raises(ValueError, match="test bundle rater"):
+        prepare_overlap_subset(blind_bundle, tmp_path / "x", rater="rater9", count=1)

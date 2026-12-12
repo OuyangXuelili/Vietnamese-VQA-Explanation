@@ -3,6 +3,7 @@
 import argparse
 import hashlib
 import json
+import os
 import re
 import zipfile
 from datetime import datetime, timezone
@@ -12,18 +13,21 @@ from vqa_explanation.utils.environment import project_root
 from vqa_explanation.utils.run_provenance import source_fingerprints
 
 ROOT_FILES = (
-    "AGENTS.md",
     "README.md",
-    "TIEN_DO.md",
     "pyproject.toml",
     "requirements.txt",
     "requirements-demo.txt",
+    "requirements-workspace.txt",
     "requirements-cloud-preference.txt",
     "requirements-cloud-semantic.txt",
     "requirements-cloud-demo.txt",
     "Makefile",
     ".gitignore",
     ".gitattributes",
+    ".dockerignore",
+    "deploy/Dockerfile",
+    "deploy/compose.yaml",
+    "deploy/Caddyfile.example",
     "artifacts/README.md",
     ".github/workflows/ci.yml",
 )
@@ -35,7 +39,11 @@ SOURCE_NOTEBOOKS = {"notebooks/04_train_preferences.ipynb",
                     "notebooks/07_demo_web.ipynb",
                     "notebooks/08_evaluate_test.ipynb",
                     "notebooks/09_train_answer_preservation.ipynb",
-                    "notebooks/10_evaluate_answer_preservation.ipynb"}
+                    "notebooks/10_evaluate_answer_preservation.ipynb",
+                    "notebooks/11_evaluate_contrast_pairs.ipynb",
+                    "notebooks/12_diagnose_inference.ipynb",
+                    "notebooks/13_share_demo.ipynb",
+                    "notebooks/14_demo_workspace.ipynb", "notebooks/15_demo_react.ipynb"}
 SAMPLE_FILES = ("data/sample/vivqax_sample.jsonl", "data/sample/preference_sample.jsonl")
 REQUIRED_FILES = {
     "pyproject.toml",
@@ -91,6 +99,19 @@ def source_files(root: Path) -> list[Path]:
                    for part in relative.parts):
                 continue
             files.append(path)
+    web = root / "web"
+    if web.is_symlink():
+        raise ValueError("Refusing to package linked frontend")
+    for directory, dirs, names in os.walk(web, followlinks=False):
+        parent = Path(directory)
+        dirs[:] = [name for name in dirs if not name.startswith(".")
+                   and name not in {"node_modules", "out", "coverage"}]
+        if any((parent / name).is_symlink() for name in dirs):
+            raise ValueError("Refusing to package linked frontend directory")
+        files.extend(parent / name for name in names
+                     if not name.startswith(".")
+                     and Path(name).suffix in {".ts", ".tsx", ".json", ".mjs", ".js",
+                                              ".css", ".md", ".svg"})
     missing = REQUIRED_FILES - {path.relative_to(root).as_posix() for path in files}
     if missing:
         raise FileNotFoundError(f"Required source files are missing: {sorted(missing)}")

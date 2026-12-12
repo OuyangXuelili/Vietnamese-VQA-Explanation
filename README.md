@@ -41,7 +41,7 @@ phần trăm, CI 95% [−1,85; +1,63]. [Thiết kế và bảng M4](docs/answer_
 src/vqa_explanation/    dữ liệu, training, inference, evaluation, demo, utils
 scripts/               lệnh chạy và mục lục
 configs/               model, dữ liệu, thuật toán, môi trường, study
-notebooks/             template 04–10; archive giữ notebook lịch sử
+notebooks/             template 04–12; archive giữ notebook lịch sử
 app/                   giao diện demo và trình xem validation
 tests/                 unit, integration, frontend
 docs/, reports/        hướng dẫn, bản thảo, bảng, hình và slide
@@ -86,18 +86,35 @@ smoke 500 ảnh. Checkout mới xem [dữ liệu](docs/data_protocol.md) và
 | Train/resume M2/M3 | [Preference training](docs/preference_training.md) |
 | Xem prediction và phân tích lỗi | [Validation](docs/validation_analysis.md) |
 | Hỏi ảnh mới trên GPU hoặc replay local | [Demo](docs/demo.md) |
+| Hỏi ảnh mới và so sánh M0–M4 trong giao diện React | [Chạy demo trên Colab](web/README.md#demo-react-trên-colab) |
+| Xem so sánh M0–M4 và xuất trang kết quả miễn phí | [Trang đã triển khai](https://huggingface.co/spaces/Ouyangxuelili/vietnamese-vqa-explanation), [cách đóng gói](docs/deployment.md#dùng-thử-miễn-phí-trước) |
+| Chuyển web sang máy chủ GPU | [Triển khai](docs/deployment.md) |
 | Kiểm và bàn giao một đợt sửa | [Harness](docs/harness.md) |
 
-Demo M1 đã kiểm trên T4, gồm phục hồi mạng/backend ngày 7/11/2026. Replay
-đọc kết quả đã lưu; live nhận ảnh mới và cần GPU. Web phụ thuộc phiên Colab.
-Guard NaN/Inf ngăn trả văn bản từ phép tính lỗi; nguyên nhân số học còn cần
-chẩn đoán. Ba ca nghiệm thu chức năng không thay benchmark chất lượng.
+Web M1 FP32 đã kiểm trên T4 ngày 18/11: 32 ảnh validation ngoài gallery,
+thời gian trung vị 3,52 giây, p95 4,42 giây và VRAM đỉnh 6,63 GiB; ba ảnh
+đã thử qua giao diện, gồm phục hồi sau khi dừng/nạp backend. FP16 tái hiện
+NaN/Inf trên ảnh hồi quy; profile FP32 đã trả lời được ảnh đó. Trọng số vẫn
+NF4 4-bit. [Minh chứng và phạm vi](artifacts/demo_acceptance_20261118/README.md).
+Replay đọc kết quả đã lưu; live nhận ảnh mới và cần GPU. Web Colab phụ thuộc
+runtime; máy chủ GPU độc lập chưa nghiệm thu. Bộ kiểm kỹ thuật không thay
+benchmark chất lượng.
 
 Git giữ source/config/test. Dataset, checkpoint và prediction được quản lý
 riêng trên Drive; `/content` của Colab là ổ tạm. Source release có manifest
 và checksum, không chứa ảnh, trọng số hoặc credentials. Notebook có output
 là bằng chứng lịch sử riêng, không bị ghi đè khi cập nhật template.
 
-Phần còn lại: đánh giá độc lập trên bộ ảnh đã khóa, hoàn thiện báo cáo/slide
-hiện có và nghiệm thu demo. [Kế hoạch](docs/research_plan.md) ghi phạm vi và
-điều kiện mở thí nghiệm tiếp theo.
+Bản rà phụ trợ có đủ 800 đầu ra trên 200 ảnh để kiểm lại; hai lượt đánh giá
+độc lập đã hoàn tất. Báo cáo chính được duy trì trên Google Docs của nhóm; slide
+bảo vệ được làm lại theo bản báo cáo này. Phần còn lại là thẩm định độc lập bộ
+cặp ưu tiên và nghiệm thu máy chủ GPU nếu cần dịch vụ thường xuyên.
+[Kế hoạch](docs/research_plan.md) ghi phạm vi và điều kiện mở thí nghiệm tiếp theo.
+
+
+## Giao diện web riêng
+
+Bản này có thêm frontend Next.js/React trong `web/`, kết nối API Python dùng chung
+dịch vụ M0–M4. Hỏi đáp, ảnh, đối chiếu và kết quả nghiên cứu nằm trong một giao diện.
+Xem [hướng dẫn chạy và cấu trúc frontend](web/README.md). Các notebook và giao diện
+Gradio hiện có tiếp tục được giữ để tái lập những lần chạy trước.

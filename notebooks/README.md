@@ -13,6 +13,11 @@ run mới lấy từ source release, không chép đè lên tệp đó.
 | [08_evaluate_test.ipynb](08_evaluate_test.ipynb) | Xuất/resume tám identity test: 11 ô, gồm 7 ô code |
 | [09_train_answer_preservation.ipynb](09_train_answer_preservation.ipynb) | Thí nghiệm M4: 13 ô, gồm 8 ô code |
 | [10_evaluate_answer_preservation.ipynb](10_evaluate_answer_preservation.ipynb) | Validation M1/M3/M4 cùng profile: 13 ô, gồm 9 ô code |
+| [11_evaluate_contrast_pairs.ipynb](11_evaluate_contrast_pairs.ipynb) | Đối chứng đổi ảnh M1–M4: 7 ô, gồm 3 ô code |
+| [12_diagnose_inference.ipynb](12_diagnose_inference.ipynb) | Chẩn đoán số học M0/M1 trên T4: 11 ô, gồm 8 ô code |
+| [13_share_demo.ipynb](13_share_demo.ipynb) | Luồng chia sẻ M1 trước đây, giữ để tái lập: 6 ô, gồm 5 ô code |
+| [14_demo_workspace.ipynb](14_demo_workspace.ipynb) | Giao diện Gradio của phiên trước, giữ để tái lập |
+| [15_demo_react.ipynb](15_demo_react.ipynb) | Demo React và FastAPI trên T4. Mở bản notebook đi kèm gói phát hành để dùng đúng checksum. |
 
 04/05 dùng lại cho các lượt sau. Chọn launch record và seed ở đầu,
 không tạo notebook mới theo từng seed hoặc mỗi lần mất phiên.
@@ -30,6 +35,24 @@ tiếp dùng `05_evaluate_preferences.ipynb` trong source đã kiểm, chọn r�
 Code thuật toán ở `src/`, lệnh chạy ở `scripts/`, tham số ở `configs/`.
 Notebook giữ thứ tự thực hiện và hiển thị output, không chứa trainer khác.
 
+07 có `LOADING_PROFILE` để chọn rõ cấu hình triển khai. Mặc định để trống
+và giữ protocol validation; khi thử FP32, dùng
+`configs/inference/diagnostic_fp32.yaml`. Bản thực thi ghi protocol ở
+receipt của web, không đổi các notebook đã chạy hoặc bảng benchmark.
+
+Notebook 15 là luồng demo final với frontend Next.js/React/TypeScript và
+FastAPI. FastAPI nạp trực tiếp bộ adapter M0–M4 trên T4 bằng
+`run_workspace.py --assets`, sau đó proxy Colab mở giao diện React.
+Notebook 14 giữ giao diện Gradio của phiên trước để tái lập và dùng cho
+Space hoặc Docker khi cần. 07 và 13 giữ luồng M1 trước đây để tái lập.
+Không cần chạy lần lượt các notebook này để mở một web.
+
+13 mặc định `SHARE_LINK = False`. Chọn source/checksum đã kiểm, T4 và
+bật chia sẻ khi muốn người khác thử. Tiện ích chung kiểm client, backend
+và mật khẩu trước khi báo link sẵn sàng. Nếu tunnel dừng nhưng web còn
+chạy, chạy lại ô chia sẻ để tạo lượt kết nối mới; giữ log của lượt cũ.
+Notebook có output mật khẩu phải giữ riêng, không đưa lên Git/source ZIP.
+
 Trong 05, chọn `TASK` trước setup. `semantic` đọc prediction đã đủ và dùng
 source phân tích/venv riêng; không khôi phục ảnh hay nạp lại Qwen.
 `validation` giữ source suy luận trong record lịch sử. Bảng ba seed dùng
@@ -44,9 +67,14 @@ mặc định chưa chạy GPU. Không chạy 06 song song với export trong 05
 Ba ảnh validation được cố định ngoài 12 ví dụ replay, không chọn theo chất lượng.
 Luồng này không thay việc kiểm giao diện và thử ảnh ngoài dataset.
 
-Source ZIP gồm bảy template trong bảng trên và từ chối đóng gói nếu
+Source ZIP gồm mười template trong bảng trên và từ chối đóng gói nếu
 template còn output hoặc execution count. Notebook archive giữ nguyên;
 test đọc archive thuộc nhóm `historical`, được chạy trong bộ kiểm local đầy đủ.
+
+12 so sánh probe tám token trên các ảnh hồi quy đã khóa, rồi kiểm tiếp
+FP32 ở 128 token nếu probe qua. Kết quả lưu riêng trên Drive; các ca hữu
+hạn chưa chứng minh chất lượng hoặc độ ổn định trên toàn bộ dữ liệu.
+Notebook này không huấn luyện hoặc thay đầu ra benchmark đã có.
 
 09 dùng launch riêng `answer_preservation_seed42.json` và source mới đã
 kiểm. Nhập checksum từ receipt; mặc định chỉ inspect, chưa chạy gate/train.
@@ -73,6 +101,10 @@ hash và toàn bộ prefix rồi chép sang một thư mục mới. Ghim hash c�
 `RELOCATION_SHA256`, chọn identity trong `RELOCATE_IDENTITIES`. Lượt gốc giữ
 nguyên; biên nhận `storage_relocation_verified.json` cho phép kiểm lại prefix
 trước mỗi lần nối tiếp. Không dùng cách này để đổi trọng số hoặc cấu hình.
+
+11 chạy cùng một câu hỏi trên từng ảnh trong 30 cặp. Setup kiểm checksum
+source và gói ảnh. Bật `RUN_EXPORT` sau khi kiểm đầu vào trên T4. Giữ cùng
+tên lượt và cấu hình khi tiếp tục. Bảng điểm chỉ ghi khi đủ 240 đầu ra.
 
 ## Lịch sử và output
 

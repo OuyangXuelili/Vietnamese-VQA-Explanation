@@ -37,7 +37,15 @@ const research = {
           id: "m1",
           label: "M1 · SFT",
           method: "SFT",
-          metrics: {},
+          metrics: { exact_match: 0.7, token_f1: 0.75, rouge_l: 0.44, bertscore: 0.82 },
+          identity: {},
+          protocol: {},
+        },
+        {
+          id: "m3",
+          label: "M3 · DPO",
+          method: "DPO",
+          metrics: { exact_match: 0.69, token_f1: 0.74, rouge_l: 0.36, bertscore: 0.8 },
           identity: {},
           protocol: {},
         },
@@ -49,10 +57,27 @@ const research = {
           question: "Người ngồi ở đâu?",
           image: "data:image/png;base64,YQ==",
           reference_answer: "ghế",
-          reference_explanations: ["Người ngồi trên ghế"],
+          reference_explanations: ["Người ngồi trên ghế", "Có một chiếc ghế dưới người"],
           original_image_sha256: "c".repeat(64),
           image_is_preview: true,
-          outputs: { m1: output },
+          outputs: {
+            m1: { ...output, scores: { exact_match: 1, token_f1: 1, rouge_l: 0.5, bertscore: 0.9 } },
+            m3: { ...output, answer: "sofa", scores: { exact_match: 0, token_f1: 0, rouge_l: 0.3, bertscore: 0.7 } },
+          },
+        },
+        {
+          question_id: "2",
+          image_id: "2",
+          question: "Có mấy con mèo?",
+          image: "data:image/png;base64,YQ==",
+          reference_answer: "2",
+          reference_explanations: ["Có hai con mèo"],
+          original_image_sha256: "d".repeat(64),
+          image_is_preview: true,
+          outputs: {
+            m1: { ...output, answer: "2", scores: { exact_match: 1, token_f1: 1, rouge_l: 1, bertscore: 1 } },
+            m3: { ...output, answer: "2", scores: { exact_match: 1, token_f1: 1, rouge_l: 1, bertscore: 1 } },
+          },
         },
       ],
     },
@@ -63,6 +88,7 @@ let container: HTMLDivElement;
 let requests: Record<string, unknown>[];
 let responder: (body: Record<string, unknown>) => Promise<Response>;
 let gpuReady: boolean;
+let healthFailures = 0;
 const runtime = {
   model_id: "fixture", model_revision: "v1", models: { m1: { adapter_files: { weights: "hash" } } },
   inference_protocol: { max_new_tokens: 128 }, demo_decoding: { profile: "original" },
@@ -108,9 +134,11 @@ async function click(label: string) {
   });
   await settle();
 }
-async function openResearchCase() {
-  await click("Nghiên cứu");
-  await click("Mở và đối chiếu");
+async function mount() {
+  await act(async () => root.unmount());
+  root = createRoot(container);
+  await act(async () => root.render(<Workspace />));
+  await settle();
 }
 async function attach(name = "one.png") {
   const input =
@@ -138,12 +166,18 @@ async function draft(text: string) {
 beforeEach(async () => {
   Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
   Element.prototype.scrollIntoView = vi.fn();
+  window.history.replaceState(null, "", "/");
   requests = [];
   gpuReady = true;
+  healthFailures = 0;
   responder = async (body) => reply(body);
   vi.stubGlobal(
     "fetch",
     vi.fn(async (url: string, init?: RequestInit) => {
+      if (url === "/api/health" && healthFailures > 0) {
+        healthFailures -= 1;
+        throw new TypeError("Failed to fetch");
+      }
       if (url === "/api/health")
         return json({
           schema: "vqa_workspace_v1",
@@ -209,15 +243,61 @@ describe("Luồng hỏi ảnh", () => {
     expect(requests).toHaveLength(0);
     expect(button("Gửi câu hỏi").disabled).toBe(true);
   });
-  it("mở chat trống, chỉ hiển thị ví dụ khi chọn từ Nghiên cứu", async () => {
+  it("trang hỏi ảnh không trộn ví dụ đã lưu; trang Ví dụ hiện tham chiếu và điểm", async () => {
     expect(container.querySelector(".thread img")).toBeNull();
     expect(container.querySelector("#image-panel img")).toBeNull();
     expect(container.querySelector("textarea")!.getAttribute("rows")).toBe("1");
-    expect(container.textContent).not.toContain("Ctrl + V");
-    expect(container.textContent).not.toContain("kéo");
-    await openResearchCase();
-    expect(container.querySelector(".explanation-block h3")?.textContent).toBe("Giải thích");
-    expect(container.querySelector(".explanation-block p")?.textContent).toBe(output.explanation);
+    await click("Ví dụ");
+    expect(container.querySelector("textarea")).toBeNull();
+    expect(container.querySelector("#case-question")?.textContent).toBe("Người ngồi ở đâu?");
+    expect([...container.querySelectorAll(".reference-list li")].map(li => li.textContent))
+      .toEqual(["Người ngồi trên ghế", "Có một chiếc ghế dưới người"]);
+    expect([...container.querySelectorAll(".sheet-answer")].map(p => p.textContent))
+      .toEqual(["ghế", "ghế", "sofa"]);
+    expect([...container.querySelectorAll(".match")].map(m => m.textContent))
+      .toEqual(["Khớp đáp án", "Không khớp"]);
+    expect(window.location.hash).toBe("#vi-du/main");
+    await click("Ví dụ sau");
+    expect(container.querySelector("#case-question")?.textContent).toBe("Có mấy con mèo?");
+    expect(window.location.hash).toBe("#vi-du/main/2");
+    expect(requests).toHaveLength(0);
+  });
+  it("lọc ví dụ theo mô hình khớp đáp án", async () => {
+    await click("Ví dụ");
+    const select = container.querySelector<HTMLSelectElement>(".filter-field select")!;
+    expect(select.querySelector('option[value="m1-not-m3"]')?.textContent).toBe("M1 khớp, M3 không khớp (1)");
+    await act(async () => {
+      select.value = "every";
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    await settle();
+    expect(container.querySelector("#case-question")?.textContent).toBe("Có mấy con mèo?");
+    expect(button("Ví dụ sau").disabled).toBe(true);
+  });
+  it("mở thẳng một ví dụ từ liên kết", async () => {
+    window.history.replaceState(null, "", "#vi-du/main/2");
+    await mount();
+    expect(container.querySelector("#case-question")?.textContent).toBe("Có mấy con mèo?");
+    expect(container.querySelector('nav[aria-label="Điều hướng chính"] [aria-current="page"]')?.textContent)
+      .toBe("Ví dụ");
+  });
+  it("trang Kết quả tô số cao nhất và tóm tắt từ chính bảng chỉ số", async () => {
+    await click("Kết quả");
+    const validation = container.querySelector("#validation-title")!.parentElement!;
+    expect(validation.querySelector(".summary-line")?.textContent)
+      .toBe("M1 · SFT cao nhất ở EM, Token F1, ROUGE-L và BERTScore.");
+    expect(validation.querySelectorAll(".metric-best")).toHaveLength(4);
+    expect(validation.querySelector(".metric-best")?.textContent).toContain("70,00");
+    const test = container.querySelector("#final-test-title")!.parentElement!;
+    expect(test.querySelectorAll("[role=row]")).toHaveLength(5);
+    expect(test.textContent).toContain("70,17");
+    const human = container.querySelector("#final-human-title")!.parentElement!;
+    expect(human.textContent).toContain("−0,015 [−0,090; +0,070]");
+    expect(human.textContent).toContain("−8,0 [−14,5; −1,5]");
+    expect(container.querySelector("#final-pairs-title")!.parentElement!.textContent)
+      .toContain("142 cặp");
+    await click("Xem 1 ví dụ của nhóm này");
+    expect(container.querySelector("#case-question")).not.toBeNull();
   });
   it.each(["drop", "paste"])("đính kèm ảnh bằng %s và giữ câu nháp khi bỏ ảnh", async (type) => {
     await draft("Có gì trong ảnh?");
@@ -234,30 +314,41 @@ describe("Luồng hỏi ảnh", () => {
     expect(container.querySelector("textarea")!.value).toBe("Có gì trong ảnh?");
     expect(button("Gửi câu hỏi").disabled).toBe(true);
   });
-  it("giữ câu nháp khi GPU ngoại tuyến, cả Enter và nút gửi", async () => {
+  it("không có GPU thì mở trang Kết quả, trang hỏi ảnh giữ câu nháp và không gửi", async () => {
     gpuReady = false;
-    await act(async () => root.unmount());
-    root = createRoot(container);
-    await act(async () => root.render(<Workspace />));
-    await settle();
-    await openResearchCase();
-    expect(container.querySelector(".answer")?.textContent).toBe("ghế");
-    await click("Cuộc trò chuyện mới");
+    await mount();
+    expect(container.querySelector("#results-title")?.textContent).toBe("Kết quả nghiên cứu");
+    await click("Hỏi ảnh mới");
+    expect(container.querySelector(".empty-chat h2")?.textContent).toBe("Cần GPU để hỏi ảnh mới");
     await attach();
     await draft("Câu đang nhập");
     await enter();
     expect(button("Gửi câu hỏi").disabled).toBe(true);
     expect(container.querySelector("textarea")!.value).toBe("Câu đang nhập");
     expect(requests).toHaveLength(0);
+    await click("Xem ví dụ đã lưu");
+    expect(container.querySelector("#case-question")).not.toBeNull();
+  });
+  it("lần nạp đầu không phản hồi thì tự thử lại, không kẹt ở màn hình kết nối", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      healthFailures = 2;
+      await mount();
+      expect(container.querySelector(".loading-panel")?.textContent).toBe("Đang kết nối dịch vụ…");
+      await act(async () => { await vi.advanceTimersByTimeAsync(3000); });
+      await act(async () => { await vi.advanceTimersByTimeAsync(3000); });
+      expect(container.querySelector(".loading-panel")).toBeNull();
+      expect(container.querySelector(".connection")?.textContent).toContain("GPU sẵn sàng");
+      expect(container.querySelector(".load-alert")).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
   });
   it("hiển thị trạng thái cấu hình và dữ liệu hạn mức trong thanh trạng thái", async () => {
     gpuReady = false;
-    await act(async () => root.unmount());
-    root = createRoot(container);
-    await act(async () => root.render(<Workspace />));
-    await settle();
-    expect(container.querySelector(".connection")?.textContent).toContain("Thiếu cấu hình GPU");
-    expect(container.querySelector(".connection")?.textContent).toContain("chưa có dữ liệu");
+    await mount();
+    expect(container.querySelector(".connection")?.textContent).toContain("Chưa kết nối GPU");
+    expect(container.querySelector(".connection")?.textContent).not.toContain("Hạn mức");
     expect(container.textContent).not.toContain("GPU chưa sẵn sàng để hỏi ảnh mới.");
   });
   it("thử lại tại đúng lượt, giữ nháp và thứ tự sau khi mô hình lỗi", async () => {
@@ -324,12 +415,6 @@ describe("Luồng hỏi ảnh", () => {
     await click("Gửi câu hỏi");
     expect(container.querySelector(".turn-error")).not.toBeNull();
     expect(button("Thử lại câu này").disabled).toBe(false);
-  });
-  it("đưa ảnh về đầu khung khi mở một ví dụ mới", async () => {
-    const panel = container.querySelector<HTMLDivElement>(".image-tab-body")!;
-    panel.scrollTop = 120;
-    await openResearchCase();
-    expect(container.querySelector<HTMLDivElement>(".image-tab-body")!.scrollTop).toBe(0);
   });
   it("đổi khung bằng phím mũi tên và giữ focus ở tab đang chọn", async () => {
     const imageTab = container.querySelector<HTMLButtonElement>("#image-tab")!;
@@ -407,13 +492,6 @@ describe("Luồng hỏi ảnh", () => {
     expect(saved.turns[0].results.map((r: {model: string}) => r.model)).toEqual(["m1", "m3", "m4"]);
     await draft("Câu chưa gửi");
     expect(container.querySelector(".compare-button")).toBeNull();
-  });
-  it("không suy luận từ ảnh ví dụ thu nhỏ", async () => {
-    await openResearchCase();
-    await draft("Hỏi thêm");
-    expect(button("Gửi câu hỏi").disabled).toBe(true);
-    expect(requests).toHaveLength(0);
-    expect(container.textContent).toContain("Ảnh ví dụ · chỉ xem trước");
   });
   it("thay ảnh nháp khóa xuất kết quả cũ", async () => {
     await attach();

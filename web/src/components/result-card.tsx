@@ -29,25 +29,17 @@ export default function ResultCard({
       ) : (
         <>
           <span className="answer-label">Đáp án</span>
-          <p className={`answer ${invalidAnswer ? "error-text" : ""}`}>
-            {invalidAnswer
-              ? "Đáp án có lỗi ký tự"
-              : result.answer || "Chưa có đáp án"}
-          </p>
+          <p className="answer">{result.answer || "Chưa có đáp án"}</p>
           <div className="explanation-block">
             <h3>Giải thích</h3>
-            <p className={invalidExplanation ? "error-text" : "explanation"}>
-              {invalidExplanation
-                ? "Lời giải thích có lỗi ký tự. Xem đầu ra gốc bên dưới."
-                : result.explanation || "Chưa có lời giải thích."}
-            </p>
+            <p className="explanation">{result.explanation || "Chưa có lời giải thích."}</p>
           </div>
           {result.format_valid === false && (
             <p className="notice-text">Đầu ra chưa đúng định dạng yêu cầu.</p>
           )}
           {(invalidAnswer || invalidExplanation) && (
             <p className="notice-text">
-              Giữ nguyên kết quả gốc trong chi tiết, không tự sửa câu trả lời.
+              Đầu ra lẫn ký tự không phải tiếng Việt; hiển thị nguyên văn, không tự sửa.
             </p>
           )}
           <details className="raw-detail">

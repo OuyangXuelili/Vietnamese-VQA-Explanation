@@ -196,7 +196,14 @@ def cohen_kappa(left, right, labels, *, quadratic=False):
     return None if denominator == 0 else 1 - float((weights * confusion).sum()) / denominator
 
 
-def summarize_blind_review(bundle, rating_paths):
+AGREEMENT_FIELDS = {
+    "answer_assessment": ["correct", "incorrect", "uncertain"],
+    "explanation_support": [0, 1, 2],
+    "unsupported_detail": ["yes", "no", "uncertain"],
+}
+
+
+def _verified_bundle(bundle):
     bundle = Path(bundle)
     manifest = json.loads((bundle / "private/manifest.json").read_text("utf-8"))
     for relative, digest in manifest["files"].items():
@@ -204,32 +211,51 @@ def summarize_blind_review(bundle, rating_paths):
         if not path.is_relative_to(bundle.resolve()) or sha256_file(path) != digest:
             raise ValueError("Blind review bundle changed")
     key = {r["entry_id"]: r for r in read_jsonl(bundle / "private/model_key.jsonl")}
+    return bundle, manifest, key
+
+
+def _validated_ratings(bundle, rater, path, key):
+    """Return complete ratings grouped by model and question, plus the reviewer IDs."""
+    baseline = {r["entry_id"]: r for r in read_jsonl(bundle / rater / "blank_ratings.jsonl")}
+    ratings = list(read_jsonl(path))
+    if len(ratings) != len(baseline) or {r["entry_id"] for r in ratings} != set(baseline):
+        raise ValueError("Ratings must cover every blinded output exactly once")
+    reviewers = set()
+    grouped = {role: {} for role in EXPERIMENT_IDS}
+    for row in ratings:
+        source = baseline[row["entry_id"]]
+        if any(row.get(k) != v for k, v in source.items() if k not in LABEL_FIELDS):
+            raise ValueError("Immutable blinded output changed")
+        if (row.get("review_status") != "reviewed"
+                or row.get("answer_assessment") not in {"correct", "incorrect", "uncertain"}
+                or type(row.get("explanation_support")) is not int
+                or row["explanation_support"] not in {0, 1, 2}
+                or row.get("unsupported_detail") not in {"yes", "no", "uncertain"}
+                or any(not isinstance(row.get(k), str) or not row[k].strip()
+                       for k in ("reviewer", "reviewed_at", "image_evidence"))):
+            raise ValueError("Human rating is pending or incomplete")
+        parse_review_time(row["reviewed_at"])
+        reviewers.add(row["reviewer"].strip())
+        mapping = key[row["entry_id"]]
+        grouped[mapping["experiment_id"]][mapping["question_id"]] = row
+    return grouped, reviewers
+
+
+def _agreement(a, b, ids_by_role):
+    return {role: {field: cohen_kappa([a[role][q][field] for q in ids],
+                                      [b[role][q][field] for q in ids], labels,
+                                      quadratic=field == "explanation_support")
+                   for field, labels in AGREEMENT_FIELDS.items()}
+            for role, ids in ids_by_role.items()}
+
+
+def summarize_blind_review(bundle, rating_paths):
+    bundle, manifest, key = _verified_bundle(bundle)
     if not rating_paths or not set(rating_paths).issubset(manifest["raters"]):
         raise ValueError("Unknown or empty rater set")
     results, by_rater, identities = {}, {}, set()
     for rater, path in rating_paths.items():
-        baseline = {r["entry_id"]: r for r in read_jsonl(bundle / rater / "blank_ratings.jsonl")}
-        ratings = list(read_jsonl(path))
-        if len(ratings) != len(baseline) or {r["entry_id"] for r in ratings} != set(baseline):
-            raise ValueError("Ratings must cover every blinded output exactly once")
-        reviewers = set()
-        grouped = {role: {} for role in EXPERIMENT_IDS}
-        for row in ratings:
-            source = baseline[row["entry_id"]]
-            if any(row.get(k) != v for k, v in source.items() if k not in LABEL_FIELDS):
-                raise ValueError("Immutable blinded output changed")
-            if (row.get("review_status") != "reviewed"
-                    or row.get("answer_assessment") not in {"correct", "incorrect", "uncertain"}
-                    or type(row.get("explanation_support")) is not int
-                    or row["explanation_support"] not in {0, 1, 2}
-                    or row.get("unsupported_detail") not in {"yes", "no", "uncertain"}
-                    or any(not isinstance(row.get(k), str) or not row[k].strip()
-                           for k in ("reviewer", "reviewed_at", "image_evidence"))):
-                raise ValueError("Human rating is pending or incomplete")
-            parse_review_time(row["reviewed_at"])
-            reviewers.add(row["reviewer"].strip())
-            mapping = key[row["entry_id"]]
-            grouped[mapping["experiment_id"]][mapping["question_id"]] = row
+        grouped, reviewers = _validated_ratings(bundle, rater, path, key)
         if len(reviewers) != 1 or identities & reviewers:
             raise ValueError("Each rating file needs one distinct independent reviewer")
         identities |= reviewers
@@ -261,19 +287,7 @@ def summarize_blind_review(bundle, rating_paths):
     agreement = None
     if len(by_rater) == 2:
         a, b = list(by_rater.values())
-        agreement = {}
-        for role in EXPERIMENT_IDS:
-            ids = sorted(a[role])
-            agreement[role] = {
-                field: cohen_kappa([a[role][q][field] for q in ids],
-                                   [b[role][q][field] for q in ids], labels,
-                                   quadratic=field == "explanation_support")
-                for field, labels in {
-                    "answer_assessment": ["correct", "incorrect", "uncertain"],
-                    "explanation_support": [0, 1, 2],
-                    "unsupported_detail": ["yes", "no", "uncertain"],
-                }.items()
-            }
+        agreement = _agreement(a, b, {role: sorted(a[role]) for role in EXPERIMENT_IDS})
     split = manifest.get("split", "test")
     if split not in {"validation", "test"}:
         raise ValueError("Unsupported blind review split")
@@ -294,3 +308,72 @@ def summarize_blind_review(bundle, rating_paths):
             }, "limitations":
             "Reviewer metadata cannot prove independence. Bootstrap measures sampling uncertainty, "
             "not training-seed stability. Null kappa means zero expected disagreement."}
+
+
+def prepare_overlap_subset(bundle, output_dir, *, rater="rater2", count=50, seed=42):
+    """Copy a seeded image subset of one rater's blank pages for agreement checks.
+
+    Entry IDs, image files, model order and outputs stay byte-identical to the
+    source bundle, so ratings on the subset can be paired with the full ratings.
+    """
+    bundle, manifest, key = _verified_bundle(bundle)
+    output = Path(output_dir)
+    if output.exists():
+        raise FileExistsError(output)
+    if manifest.get("split") != "test" or rater not in manifest["raters"]:
+        raise ValueError("Overlap subsets come from a test bundle rater")
+    notes = list(read_jsonl(bundle / rater / "blank_ratings.jsonl"))
+    if any(row["review_status"] != "pending" or any(
+            row.get(k) is not None for k in LABEL_FIELDS - {"review_status"}) for row in notes):
+        raise ValueError("Overlap subsets need blank source forms")
+    cases = sorted({row["image_path"] for row in notes})
+    if not 0 < count < len(cases):
+        raise ValueError("Overlap count must be smaller than the full sample")
+    chosen = set(random.Random(f"overlap:{seed}:{rater}").sample(cases, count))
+    subset = [row for row in notes if row["image_path"] in chosen]
+    entries = {row["entry_id"] for row in subset}
+    output.mkdir(parents=True)
+    (output / "images").mkdir()
+    for image in sorted(chosen):
+        relative = "images/" + Path(image).name
+        shutil.copyfile(bundle / relative, output / relative)
+    write_jsonl(output / rater / "blank_ratings.jsonl", subset)
+    (output / rater / "index.html").write_text(render_blind_editor(subset, split="test"), "utf-8")
+    write_jsonl(output / "private/model_key.jsonl",
+                [row for entry, row in key.items() if entry in entries])
+    write_json(output / "private/manifest.json", {
+        "schema": "blind_review_overlap_v1", "split": "test", "purpose": "rater_agreement",
+        "raters": [rater], "overlap_seed": seed, "overlap_images": count,
+        "source_manifest_sha256": sha256_file(bundle / "private/manifest.json"),
+        "source_sample_sha256": manifest.get("sample_sha256"),
+        "selected_images": sorted(chosen),
+        "files": {path.relative_to(output).as_posix(): sha256_file(path)
+                  for path in output.rglob("*") if path.is_file()},
+    })
+    return output
+
+
+def summarize_overlap_agreement(full_bundle, full_rating, overlap_bundle, overlap_rating,
+                                *, full_rater="rater1"):
+    """Kappa between a full-sample rater and a second rater on the overlap subset only."""
+    full, full_manifest, full_key = _verified_bundle(full_bundle)
+    overlap, manifest, overlap_key = _verified_bundle(overlap_bundle)
+    if (manifest.get("schema") != "blind_review_overlap_v1"
+            or manifest["source_sample_sha256"] != full_manifest.get("sample_sha256")
+            or full_rater not in full_manifest["raters"]):
+        raise ValueError("Overlap bundle does not come from this test sample")
+    second = manifest["raters"][0]
+    a, left = _validated_ratings(full, full_rater, full_rating, full_key)
+    b, right = _validated_ratings(overlap, second, overlap_rating, overlap_key)
+    if len(left) != 1 or len(right) != 1 or left == right:
+        raise ValueError("Agreement needs two distinct independent reviewers")
+    ids = {role: sorted(b[role]) for role in EXPERIMENT_IDS}
+    if any(not ids[role] or not set(ids[role]) <= set(a[role]) for role in EXPERIMENT_IDS):
+        raise ValueError("Overlap questions are missing from the full ratings")
+    return {"schema": "blind_review_overlap_agreement_v1", "status": "complete",
+            "raters": [full_rater, second], "overlap_images": manifest["overlap_images"],
+            "overlap_outputs": sum(len(v) for v in ids.values()),
+            "agreement": _agreement(a, b, ids),
+            "limitations": "Agreement is measured on the seeded overlap subset only; model "
+            "comparisons use the full-sample rater. Reviewer metadata cannot prove "
+            "independence. Null kappa means zero expected disagreement."}
