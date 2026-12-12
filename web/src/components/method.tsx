@@ -1,6 +1,11 @@
 import { MODEL_IDS, MODEL_LABELS, type ResearchData } from "@/lib/contracts";
 import { METRICS, MODEL_NOTES } from "@/lib/research";
 
+function pixels(value: string) {
+  const n = Number(value);
+  return Number.isFinite(n) && value !== "—" ? n.toLocaleString("vi-VN") : value;
+}
+
 function protocolSummary(data: ResearchData | null) {
   const protocol = data?.groups[0]?.models[0]?.protocol;
   if (!protocol) return null;
@@ -8,9 +13,9 @@ function protocolSummary(data: ResearchData | null) {
     || typeof protocol[key] === "boolean" ? String(protocol[key]) : "—");
   return [
     ["Số token sinh tối đa", pick("max_new_tokens")],
-    ["Điểm ảnh tối thiểu / tối đa", `${pick("min_pixels")} / ${pick("max_pixels")}`],
+    ["Điểm ảnh tối thiểu / tối đa", `${pixels(pick("min_pixels"))} / ${pixels(pick("max_pixels"))}`],
     ["Lượng tử hóa 4-bit", pick("load_in_4bit") === "true" ? "Có (NF4)" : pick("load_in_4bit")],
-    ["Kiểu số khi đánh giá", pick("compute_dtype").replace("torch.", "")],
+    ["Kiểu số thực khi đánh giá", pick("compute_dtype").replace("torch.", "")],
   ];
 }
 
@@ -29,7 +34,7 @@ export default function Method({ data }: { data: ResearchData | null }) {
       <h2>Dữ liệu</h2>
       <p>
         ViVQA-X trên ảnh COCO. Tập train, validation và test được chia theo ảnh,
-        để một ảnh không xuất hiện ở hai tập. Mọi số trên trang Kết quả lấy từ
+        để một ảnh không xuất hiện ở hơn một tập. Mọi số trên trang Kết quả lấy từ
         tập validation.
       </p>
 
@@ -49,7 +54,7 @@ export default function Method({ data }: { data: ResearchData | null }) {
 
       <h2>Hai nhóm thí nghiệm</h2>
       <p>
-        Nghiên cứu chính so sánh M0 đến M3. Nhóm thử nghiệm so M1, M3 và M4 để
+        Nghiên cứu chính so sánh M0 đến M3. Nhóm thử nghiệm nâng cấp so sánh M1, M3 và M4 để
         kiểm tra việc giữ đáp án khi học ưu tiên. Hai nhóm có cấu hình chạy
         khác nhau nên được báo cáo riêng, không gộp số.
       </p>
@@ -76,8 +81,8 @@ export default function Method({ data }: { data: ResearchData | null }) {
             ))}
           </dl>
           <p className="muted">
-            Khi hỏi ảnh mới, web chạy ở FP32 đã nghiệm thu; kết quả đánh giá
-            FP16 được giữ nguyên, không trộn với kết quả hỏi trực tiếp.
+            Trang Hỏi ảnh mới chạy ở FP32, cấu hình đã nghiệm thu trên GPU T4. Số
+            liệu đánh giá ở FP16 được giữ nguyên, không trộn với kết quả hỏi trực tiếp.
           </p>
         </>
       )}
@@ -94,7 +99,7 @@ export default function Method({ data }: { data: ResearchData | null }) {
         <details className="provenance">
           <summary>Nguồn dữ liệu và mã băm kiểm tra</summary>
           <p>
-            Mỗi tệp dự đoán, chỉ số và ảnh mẫu được kiểm SHA-256 trước khi hiển thị.
+            Mỗi tệp dự đoán, chỉ số và ảnh mẫu được kiểm tra mã băm SHA-256 trước khi hiển thị.
           </p>
           <pre>
             {JSON.stringify(

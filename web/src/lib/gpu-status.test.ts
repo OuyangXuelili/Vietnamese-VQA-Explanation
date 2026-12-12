@@ -30,8 +30,15 @@ describe("GPU status view", () => {
       message: "Chưa nối phiên GPU.",
       quota: { status: "unknown" },
     });
-    expect(view.label).toBe("Thiếu cấu hình GPU");
+    expect(view.label).toBe("Chưa kết nối GPU");
     expect(view.quotaLabel).toBe("");
+  });
+
+  it("shows the user's own running request as busy, not ready", () => {
+    const view = gpuStatusView({ ...base, status: "live", ready: true }, true);
+    expect(view.label).toBe("GPU đang trả lời");
+    expect(view.tone).toBe("pending");
+    expect(gpuStatusView({ ...base, status: "live", ready: true }).label).toBe("GPU sẵn sàng");
   });
 
   it("shows the last check time when the API provides one", () => {

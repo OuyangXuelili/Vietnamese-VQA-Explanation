@@ -9,7 +9,7 @@ flowchart LR
     A[Trình duyệt React] --> B[Next.js chuyển tiếp API]
     B --> C[FastAPI Python]
     C --> D[Dịch vụ M0–M4 trên GPU]
-    C --> E[Kết quả validation đã kiểm hash]
+    C --> E[Kết quả đã lưu và kiểm hash]
 ```
 
 ## Demo React trên Colab
@@ -67,7 +67,8 @@ vào `web/` và không đưa token vào biến `NEXT_PUBLIC_*`.
 ## Dùng GPU từ laptop
 
 Tải ảnh bằng nút đính kèm, kéo vào ô hỏi hoặc dán từ clipboard. Ảnh chỉ được
-gửi khi bấm gửi. Mục Nghiên cứu chứa ví dụ validation và kết quả đã lưu.
+gửi khi bấm gửi. Trang Kết quả có kết quả tập kiểm tra, đánh giá của người chấm,
+thẩm định cặp ưu tiên và bảng validation; trang Ví dụ chứa phản hồi đã lưu.
 
 Để chạy giao diện React local với GPU của dự án, ưu tiên khởi động API với
 `--assets` để FastAPI nạp trực tiếp bộ adapter M0–M4 trên máy GPU hoặc T4.
@@ -84,7 +85,9 @@ Nếu dùng Colab, thay URL trong lệnh bằng link `gradio.live` của phiên 
 Mật khẩu phải khớp dịch vụ GPU. Trình duyệt chỉ gửi đến API local. API kiểm
 trạng thái và phiên bản mô hình trước khi gửi ảnh gốc, sau đó kiểm mã băm ảnh,
 câu hỏi, thứ tự mô hình và bộ adapter trong phản hồi. Trang cập nhật trạng thái
-mỗi 30 giây. Khi GPU ngắt có thể giữ ảnh và câu nháp trong tab đang mở.
+mỗi 30 giây. Lần tải đầu có thời hạn 15 giây và tự thử lại tối đa bốn lần trước khi
+báo lỗi. Trong lúc GPU trả lời câu vừa gửi, trạng thái hiện "GPU đang trả lời".
+Khi GPU ngắt có thể giữ ảnh và câu nháp trong tab đang mở.
 
 ## Cấu trúc
 
@@ -93,7 +96,8 @@ mỗi 30 giây. Khi GPU ngắt có thể giữ ảnh và câu nháp trong tab đ
 | `src/app/`                                     | Trang, font và CSS dùng chung                        |
 | `src/components/workspace.tsx`                 | Hội thoại, ảnh và đối chiếu                          |
 | `src/lib/use-workspace.ts`                     | Phiên, API, thử lại và bỏ kết quả đến muộn             |
-| `src/components/research.tsx`                  | Bảng validation và ví dụ đã lưu                      |
+| `src/components/results.tsx`, `final-results.tsx` | Trang Kết quả: test, người chấm, cặp ưu tiên, validation |
+| `src/components/examples.tsx`                  | Ví dụ đã lưu                                         |
 | `src/components/result-card.tsx`               | Đáp án, giải thích, lỗi ký tự và raw output          |
 | `src/lib/`                                     | Kiểu dữ liệu, kiểm danh tính kết quả, xuất hội thoại |
 | `../src/vqa_explanation/demo/workspace_api.py` | API trên dịch vụ M0–M4 hiện có                       |
@@ -106,9 +110,11 @@ có nghĩa phép tính trên GPU đã bị hủy.
 
 ## Hành vi và giới hạn
 
-- Tối đa tám cuộc trò chuyện và 20 lượt mỗi cuộc, chỉ giữ trong bộ nhớ trình duyệt.
-  Tải lại trang sẽ xóa lịch sử. Xuất JSON giữ đầu ra và metadata; HTML giữ ảnh
-  cùng đầu ra để đọc lại. Đây không phải cơ sở dữ liệu lịch sử người dùng.
+- Tối đa tám cuộc trò chuyện, 20 lượt mỗi cuộc trong tab đang mở. 20 lượt gần nhất được lưu trong
+  IndexedDB của trình duyệt (câu hỏi, ảnh thu nhỏ, SHA-256 ảnh, phản hồi), không lưu
+  ảnh gốc và không gửi lên máy chủ. Lượt mở lại sau khi tải trang chỉ để xem, không
+  suy luận lại từ ảnh thu nhỏ. Xuất JSON giữ đầu ra và metadata; HTML giữ ảnh cùng
+  đầu ra để đọc lại. Đây không phải cơ sở dữ liệu lịch sử theo tài khoản.
 - Mỗi câu hỏi chạy độc lập trên ảnh, không gửi lịch sử như ngữ cảnh mô hình.
 - Khi thay ảnh, giao diện chờ đọc xong tệp mới rồi mới cho gửi. Nếu tệp lỗi,
   chọn lại ảnh. Phím Enter và nút gửi cùng yêu cầu GPU sẵn sàng.

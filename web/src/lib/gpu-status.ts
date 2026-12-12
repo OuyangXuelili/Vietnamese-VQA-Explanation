@@ -35,13 +35,16 @@ function formatCheckedAt(value: string | undefined): string | null {
   }).format(date);
 }
 
-export function gpuStatusView(health: Health | null): GpuStatusView {
+/** ownBusy: trang này đang chờ GPU trả lời câu hỏi của chính người dùng. */
+export function gpuStatusView(health: Health | null, ownBusy = false): GpuStatusView {
   const status = statusOf(health);
   const quota = health?.quota;
   let view: Omit<GpuStatusView, "quotaLabel" | "checkedAt">;
   switch (status) {
     case "live":
-      view = health?.busy
+      view = ownBusy
+        ? { label: "GPU đang trả lời", detail: "GPU đang trả lời câu hỏi bạn vừa gửi.", tone: "pending", canInfer: true }
+        : health?.busy
         ? { label: "GPU đang bận", detail: "GPU đang trả lời một câu hỏi; câu mới cần đợi lượt này xong.", tone: "pending", canInfer: true }
         : { label: "GPU sẵn sàng", detail: health?.message || "Có thể hỏi ảnh mới.", tone: "live", canInfer: true };
       break;
@@ -55,7 +58,7 @@ export function gpuStatusView(health: Health | null): GpuStatusView {
       view = { label: "Hết hạn mức GPU", detail: health?.message || "Dịch vụ đã báo hết hạn mức GPU.", tone: "warning", canInfer: false };
       break;
     case "configuration_missing":
-      view = { label: "Thiếu cấu hình GPU", detail: health?.message || "Chưa nối phiên GPU hoặc còn thiếu quyền truy cập.", tone: "warning", canInfer: false };
+      view = { label: "Chưa kết nối GPU", detail: health?.message || "Chưa kết nối phiên GPU hoặc còn thiếu quyền truy cập.", tone: "warning", canInfer: false };
       break;
     case "error":
       view = { label: "Lỗi kiểm tra GPU", detail: health?.message || "Không xác định được trạng thái GPU.", tone: "error", canInfer: false };

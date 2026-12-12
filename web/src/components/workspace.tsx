@@ -8,7 +8,7 @@ import {
   ImagePlus,
   Image as ImageIcon,
   History,
-  MessageSquare,
+  ScanSearch,
   Plus,
   RefreshCw,
   ScanEye,
@@ -74,7 +74,7 @@ export default function Workspace() {
     chosen,
     missingModels,
   } = useWorkspace();
-  const gpu = gpuStatusView(health);
+  const gpu = gpuStatusView(health, busy);
   const view = route?.view;
   const groupId = route?.group && data?.groups.some((g) => g.id === route.group)
     ? route.group : data?.groups[0]?.id;
@@ -168,7 +168,7 @@ export default function Workspace() {
             <section className="chat-panel" aria-labelledby="chat-title">
               <div className="panel-heading">
                 <div>
-                  <MessageSquare aria-hidden="true" />
+                  <ScanSearch aria-hidden="true" />
                   <h1 id="chat-title">Hỏi ảnh mới</h1>
                 </div>
                 <button
@@ -216,7 +216,7 @@ export default function Workspace() {
               >
                 {!session?.turns.length && (
                   <div className="empty-chat">
-                    <MessageSquare aria-hidden="true" />
+                    <ScanSearch aria-hidden="true" />
                     <h2>
                       {!gpu.canInfer ? "Cần GPU để hỏi ảnh mới"
                         : session?.image ? "Đặt câu hỏi về ảnh này" : "Chọn ảnh để bắt đầu"}
@@ -310,7 +310,7 @@ export default function Workspace() {
                                 : "Kết quả đã lưu"
                               : Array.isArray(turn.metadata?.requests)
                                   && (turn.metadata.requests.at(-1) as { cached?: boolean } | undefined)?.cached
-                                ? "Suy luận trực tiếp · máy chủ trả lại kết quả đã chạy cho cùng ảnh và câu hỏi"
+                                ? "Suy luận trực tiếp · lấy lại kết quả đã chạy trước đó cho cùng ảnh và câu hỏi"
                                 : "Suy luận trực tiếp"}
                           </span>
                           <details>
@@ -372,7 +372,7 @@ export default function Workspace() {
                   )}
                   <div className="composer-row">
                     <button className="icon-button" type="button" disabled={busy}
-                      aria-label="Tải ảnh lên" title="Đính kèm ảnh JPEG hoặc PNG"
+                      aria-label="Tải ảnh lên" title="Đính kèm ảnh JPG hoặc PNG"
                       onClick={() => file.current?.click()}>
                       <ImagePlus aria-hidden="true" />
                     </button>
@@ -435,7 +435,7 @@ export default function Workspace() {
                 <p id="composer-hint" className="composer-hint" role="status">
                   {readingImage ? "Đang đọc ảnh mới…"
                     : gpu.canInfer ? "Enter để gửi, Shift + Enter để xuống dòng"
-                    : "Chưa gửi được câu hỏi khi chưa có GPU."}
+                    : "Cần GPU để gửi câu hỏi."}
                   {(session?.draft.length ?? 0) >= 450 && <span> · {session?.draft.length}/500</span>}
                 </p>
               </div>
@@ -514,7 +514,7 @@ export default function Workspace() {
                         <p>
                           {session.image.preview
                             ? "Ảnh thu nhỏ chỉ để xem. Tải tệp gốc để hỏi câu mới."
-                            : "Ảnh gốc được giữ nguyên khi gửi đến dịch vụ; không dùng thumbnail để suy luận."}
+                            : "Ảnh gốc được gửi nguyên vẹn để suy luận; ảnh thu nhỏ chỉ dùng để hiển thị."}
                         </p>
                       </details>
                     </>

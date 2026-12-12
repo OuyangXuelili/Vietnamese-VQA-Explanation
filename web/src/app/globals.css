@@ -469,7 +469,7 @@ summary:hover {
   color: var(--muted);
   font-size: 13px;
 }
-.empty-chat svg { width: 30px; height: 30px; color: var(--accent); }
+.empty-chat svg { width: 30px; height: 30px; color: var(--accent); justify-self: center; }
 .saved-link { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; padding: 0 6px; min-height: 44px; }
 .empty-chat h2 { font-size: clamp(19px, 2vw, 23px); letter-spacing: -.035em; color: var(--ink-strong); margin: 10px 0 4px; }
 .image-placeholder:hover { background: var(--soft); border-color: var(--accent); }
@@ -1318,6 +1318,54 @@ tbody th small {
   padding: 12px 0 0;
   font-size: 13px;
   max-width: 80ch;
+}
+.result-block {
+  margin-top: 56px;
+}
+.result-block + .result-block {
+  padding-top: 40px;
+  border-top: 1px solid var(--line);
+}
+.result-block h2 {
+  font-size: 22px;
+  line-height: 1.35;
+  color: var(--ink-strong);
+}
+.result-block .block-intro {
+  max-width: 76ch;
+  margin-top: 8px;
+  color: var(--muted);
+}
+.result-block .group-switch {
+  margin-top: 20px;
+}
+.result-block .summary-line {
+  font-size: 18px;
+  max-width: 56ch;
+  margin: 20px 0 12px;
+}
+.block-subtitle {
+  margin: 32px 0 10px;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--ink-strong);
+}
+.metric-sd {
+  display: block;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--muted);
+}
+.contrast-table .metric-row {
+  grid-template-columns: minmax(200px, 1.6fr) repeat(3, minmax(150px, 1fr));
+}
+.contrast-table .metric-row > span {
+  font-size: 15px;
+}
+@media (max-width: 900px) {
+  .contrast-table .metric-row {
+    grid-template-columns: 1fr;
+  }
 }
 .page-actions {
   display: flex;

@@ -88,6 +88,7 @@ let container: HTMLDivElement;
 let requests: Record<string, unknown>[];
 let responder: (body: Record<string, unknown>) => Promise<Response>;
 let gpuReady: boolean;
+let healthFailures = 0;
 const runtime = {
   model_id: "fixture", model_revision: "v1", models: { m1: { adapter_files: { weights: "hash" } } },
   inference_protocol: { max_new_tokens: 128 }, demo_decoding: { profile: "original" },
@@ -168,10 +169,15 @@ beforeEach(async () => {
   window.history.replaceState(null, "", "/");
   requests = [];
   gpuReady = true;
+  healthFailures = 0;
   responder = async (body) => reply(body);
   vi.stubGlobal(
     "fetch",
     vi.fn(async (url: string, init?: RequestInit) => {
+      if (url === "/api/health" && healthFailures > 0) {
+        healthFailures -= 1;
+        throw new TypeError("Failed to fetch");
+      }
       if (url === "/api/health")
         return json({
           schema: "vqa_workspace_v1",
@@ -277,10 +283,19 @@ describe("Luồng hỏi ảnh", () => {
   });
   it("trang Kết quả tô số cao nhất và tóm tắt từ chính bảng chỉ số", async () => {
     await click("Kết quả");
-    expect(container.querySelector(".summary-line")?.textContent)
+    const validation = container.querySelector("#validation-title")!.parentElement!;
+    expect(validation.querySelector(".summary-line")?.textContent)
       .toBe("M1 · SFT cao nhất ở EM, Token F1, ROUGE-L và BERTScore.");
-    expect(container.querySelectorAll(".metric-best")).toHaveLength(4);
-    expect(container.querySelector(".metric-best")?.textContent).toContain("0,700");
+    expect(validation.querySelectorAll(".metric-best")).toHaveLength(4);
+    expect(validation.querySelector(".metric-best")?.textContent).toContain("70,00");
+    const test = container.querySelector("#final-test-title")!.parentElement!;
+    expect(test.querySelectorAll("[role=row]")).toHaveLength(5);
+    expect(test.textContent).toContain("70,17");
+    const human = container.querySelector("#final-human-title")!.parentElement!;
+    expect(human.textContent).toContain("−0,015 [−0,090; +0,070]");
+    expect(human.textContent).toContain("−8,0 [−14,5; −1,5]");
+    expect(container.querySelector("#final-pairs-title")!.parentElement!.textContent)
+      .toContain("142 cặp");
     await click("Xem 1 ví dụ của nhóm này");
     expect(container.querySelector("#case-question")).not.toBeNull();
   });
@@ -302,7 +317,7 @@ describe("Luồng hỏi ảnh", () => {
   it("không có GPU thì mở trang Kết quả, trang hỏi ảnh giữ câu nháp và không gửi", async () => {
     gpuReady = false;
     await mount();
-    expect(container.querySelector("#results-title")?.textContent).toBe("Kết quả trên tập validation");
+    expect(container.querySelector("#results-title")?.textContent).toBe("Kết quả nghiên cứu");
     await click("Hỏi ảnh mới");
     expect(container.querySelector(".empty-chat h2")?.textContent).toBe("Cần GPU để hỏi ảnh mới");
     await attach();
@@ -314,10 +329,25 @@ describe("Luồng hỏi ảnh", () => {
     await click("Xem ví dụ đã lưu");
     expect(container.querySelector("#case-question")).not.toBeNull();
   });
+  it("lần nạp đầu không phản hồi thì tự thử lại, không kẹt ở màn hình kết nối", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      healthFailures = 2;
+      await mount();
+      expect(container.querySelector(".loading-panel")?.textContent).toBe("Đang kết nối dịch vụ…");
+      await act(async () => { await vi.advanceTimersByTimeAsync(3000); });
+      await act(async () => { await vi.advanceTimersByTimeAsync(3000); });
+      expect(container.querySelector(".loading-panel")).toBeNull();
+      expect(container.querySelector(".connection")?.textContent).toContain("GPU sẵn sàng");
+      expect(container.querySelector(".load-alert")).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
   it("hiển thị trạng thái cấu hình và dữ liệu hạn mức trong thanh trạng thái", async () => {
     gpuReady = false;
     await mount();
-    expect(container.querySelector(".connection")?.textContent).toContain("Thiếu cấu hình GPU");
+    expect(container.querySelector(".connection")?.textContent).toContain("Chưa kết nối GPU");
     expect(container.querySelector(".connection")?.textContent).not.toContain("Hạn mức");
     expect(container.textContent).not.toContain("GPU chưa sẵn sàng để hỏi ảnh mới.");
   });

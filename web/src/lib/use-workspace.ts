@@ -41,6 +41,25 @@ async function readResponse(response: Response) {
   return response.json();
 }
 
+const LOAD_TIMEOUT_MS = 15000;
+const LOAD_RETRIES = 4;
+const LOAD_RETRY_MS = 3000;
+
+/** fetch JSON có hạn chờ; huỷ theo signal của trang hoặc khi hết hạn. */
+async function fetchWithin(url: string, signal?: AbortSignal) {
+  const limit = new AbortController();
+  const timer = setTimeout(() => limit.abort(new DOMException("timeout", "TimeoutError")),
+    LOAD_TIMEOUT_MS);
+  const stop = () => limit.abort(signal?.reason);
+  signal?.addEventListener("abort", stop);
+  try {
+    return await fetch(url, { signal: limit.signal, cache: "no-store" }).then(readResponse);
+  } finally {
+    clearTimeout(timer);
+    signal?.removeEventListener("abort", stop);
+  }
+}
+
 export function useWorkspace() {
   const [sessions, setSessions] = useState<Session[]>([]);
   const [active, setActive] = useState("");
@@ -78,31 +97,35 @@ export function useWorkspace() {
     setRoute((current) => current ?? { view: ready ? "ask" : "results" });
   }, []);
 
-  const load = useCallback(async (signal?: AbortSignal) => {
+  // Proxy của Colab đôi khi không trả lời yêu cầu đầu tiên: mỗi lần gọi có hạn chờ,
+  // lỗi thì tự thử lại vài lần trước khi báo lỗi cho người dùng.
+  const loaded = useRef(false);
+  const load = useCallback(async (signal?: AbortSignal, attempt = 0) => {
     try {
-      const status = await fetch("/api/health", {
-        signal,
-        cache: "no-store",
-      }).then(readResponse);
+      const status = await fetchWithin("/api/health", signal);
       if (signal?.aborted) return;
       setHealth(status);
       chooseDefault(gpuStatusView(status).canInfer);
       if (status.research_available) {
-        const research = await fetch("/api/research", {
-          signal,
-          cache: "no-store",
-        }).then(readResponse);
+        const research = await fetchWithin("/api/research", signal);
         if (signal?.aborted) return;
         setData(research);
       } else setData(null);
+      loaded.current = true;
       setLoadError("");
     } catch (e) {
-      if (!signal?.aborted) {
-        setLoadError(
-          e instanceof Error ? e.message : "Không tải được dữ liệu.",
-        );
-        chooseDefault(false);
+      if (signal?.aborted) return;
+      if (attempt < LOAD_RETRIES) {
+        setTimeout(() => { if (!signal?.aborted) void load(signal, attempt + 1); },
+          LOAD_RETRY_MS);
+        return;
       }
+      setLoadError(
+        e instanceof Error && e.name !== "TimeoutError" && e.name !== "AbortError"
+          ? e.message
+          : "Dịch vụ chưa phản hồi. Hãy thử kết nối lại.",
+      );
+      chooseDefault(false);
     }
   }, [chooseDefault]);
   useEffect(() => {
@@ -120,7 +143,10 @@ export function useWorkspace() {
     window.addEventListener("popstate", onPop);
     const c = new AbortController();
     void load(c.signal);
-    const timer = setInterval(() => refreshHealth(c.signal), 30000);
+    // Lần nạp đầu thất bại thì lượt kiểm tra định kỳ nạp lại cả dữ liệu, không chỉ trạng thái.
+    const timer = setInterval(() => (loaded.current
+      ? refreshHealth(c.signal)
+      : void load(c.signal, LOAD_RETRIES)), 30000);
     return () => {
       c.abort();
       controller.current?.abort();
@@ -236,7 +262,7 @@ export function useWorkspace() {
       if (token !== epoch.current) return;
       if (!validPrediction(response, turn.question, turn.image, models)) {
         throw new Error(
-          "Kết quả không khớp câu hỏi, ảnh hoặc mô hình đã gửi. Hãy kiểm tra dịch vụ.",
+          "Kết quả không khớp câu hỏi, ảnh hoặc mô hình đã gửi. Hãy gửi lại câu hỏi.",
         );
       }
       const previous = turn.metadata?.requests;

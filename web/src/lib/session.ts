@@ -30,7 +30,7 @@ export async function readImage(file: File): Promise<ImageInput> {
     !file.size ||
     file.size > 6 * 1024 ** 2
   ) {
-    throw new Error("Chọn ảnh JPEG hoặc PNG, tối đa 6 MB.");
+    throw new Error("Chọn ảnh JPG hoặc PNG, tối đa 6 MB.");
   }
   const buffer = await file.arrayBuffer();
   const digest = await crypto.subtle.digest("SHA-256", buffer);

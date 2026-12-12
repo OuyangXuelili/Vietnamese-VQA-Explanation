@@ -166,3 +166,7 @@ lại ZIP trên Drive để xác minh SHA-256.
 trong `configs/demo/comparison.yaml`. Bản `standalone.html` dùng cho hosting
 tĩnh; thư mục nhiều tệp dùng với `run_demo.py --comparison-dir ...`.
 Xem [hướng dẫn triển khai](../docs/deployment.md) cho Static Space và Docker.
+
+`package_final_results.py` tính lại kết quả tập kiểm tra, đánh giá người chấm
+và thẩm định cặp ưu tiên từ các tệp đã khóa, ghi `web/src/lib/final-results.json`
+kèm SHA-256 từng nguồn cho trang Kết quả. `--check` chỉ kiểm tệp còn khớp nguồn.

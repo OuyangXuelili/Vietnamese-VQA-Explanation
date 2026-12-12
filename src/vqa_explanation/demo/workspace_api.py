@@ -53,7 +53,7 @@ class InferenceGate:
                 self.started.popleft()
             if self.per_minute and len(self.started) >= self.per_minute:
                 wait = int(60 - (now - self.started[0])) + 1
-                raise DemoError(f"Đã đạt {self.per_minute} lượt hỏi mỗi phút. "
+                raise DemoError(f"Đã đạt giới hạn {self.per_minute} lượt hỏi mỗi phút. "
                                 f"Hãy thử lại sau khoảng {wait} giây.", 429)
             self.started.append(now)
             self.running += 1
@@ -144,7 +144,7 @@ def create_workspace_api(service=None, *, remote=None, comparison=None, timeout_
         else:
             runtime = status_payload(
                 "configuration_missing", "backend_not_configured",
-                "Chưa nối phiên GPU. Bạn vẫn có thể xem kết quả đã lưu.",
+                "Bạn vẫn có thể xem kết quả và ví dụ đã lưu.",
                 quota={"status": "unknown"},
             )
         ready = runtime["status"] == "live"
@@ -198,7 +198,7 @@ def create_workspace_api(service=None, *, remote=None, comparison=None, timeout_
         models = list(validate_models(payload["models"]))
         decode_image(image)
         if service is None and remote is None:
-            raise DemoError("Chưa kết nối GPU. Bạn vẫn có thể xem các kết quả đã lưu.", 503)
+            raise DemoError("Chưa kết nối GPU. Bạn vẫn có thể xem kết quả đã lưu.", 503)
         digest = hashlib.sha256(image).hexdigest()
         key = (digest, question, tuple(models), runtime_key(service, remote))
         if key in cache:

@@ -11,9 +11,9 @@ export type MetricKey = (typeof METRICS)[number]["key"];
 export const MODEL_NOTES: Record<ModelId, string> = {
   m0: "Mô hình gốc Qwen2.5-VL-3B, chưa tinh chỉnh.",
   m1: "Tinh chỉnh có giám sát trên toàn bộ tập huấn luyện ViVQA-X.",
-  m2: "Từ M1, học tiếp trên các câu trả lời được chọn.",
+  m2: "Từ M1, học tiếp có giám sát trên câu trả lời được chọn (chosen).",
   m3: "Từ M1, tối ưu theo cặp câu trả lời ưu tiên (DPO).",
-  m4: "Như M3, thêm hàm mất mát giữ đáp án.",
+  m4: "Như M3, thêm hàm mất mát NLL trên token đáp án để giữ đáp án.",
 };
 
 const number = (digits: number) =>
@@ -26,6 +26,25 @@ export function formatMetric(value: number | undefined, digits = 3): string {
   return typeof value === "number" && Number.isFinite(value)
     ? number(digits).format(value)
     : "—";
+}
+
+/**
+ * Ghi chú hiển thị cho từng nhóm. Nội dung giữ đúng ghi chú trong gói kết quả đã khóa
+ * (configs/demo/comparison.yaml), chỉ viết lại bằng lời dễ đọc; nhóm lạ dùng ghi chú gốc.
+ */
+const GROUP_NOTES: Record<string, string> = {
+  main_seed42:
+    "M2 và M3 huấn luyện với seed 42, tốc độ học 1e-5. Bảng không gộp ba seed và không gộp "
+    + "lần đối chứng với tốc độ học 5e-6. Số liệu đánh giá chạy ở FP16; trang Hỏi ảnh mới "
+    + "chạy ở FP32 đã nghiệm thu.",
+  answer_preservation:
+    "M1, M3 và M4 được chạy lại trong cùng một lượt với cấu hình FP16 cũ (legacy_fp16). "
+    + "M4 chỉ có một seed và mới đánh giá trên validation, chưa có kết quả test. Bảng và ví "
+    + "dụ không trộn với nhóm nghiên cứu chính.",
+};
+
+export function groupNote(group: { id: string; note: string }): string {
+  return GROUP_NOTES[group.id] ?? group.note;
 }
 
 /** Mô hình có điểm cao nhất của từng chỉ số trong một nhóm (có thể đồng hạng). */
@@ -89,7 +108,7 @@ export function caseFilters(group: ResearchGroup): CaseFilter[] {
     { id: "all", label: "Tất cả ví dụ", test: () => true },
     {
       id: "differ",
-      label: "Các mô hình trả lời khác nhau",
+      label: "Có mô hình khớp, có mô hình không",
       test: (item) => new Set(all(item)).size > 1,
     },
     {

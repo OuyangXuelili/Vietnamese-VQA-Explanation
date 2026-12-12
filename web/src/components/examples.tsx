@@ -114,8 +114,9 @@ export default function Examples({
         )}
       </div>
       <p className="em-note">
-        &quot;Khớp đáp án&quot; là trùng khớp chính xác (EM) sau khi bỏ dấu câu và chữ hoa;
-        câu trả lời đúng nghĩa nhưng khác từ, ví dụ &quot;có&quot; và &quot;đúng&quot;, vẫn tính là không khớp.
+        &quot;Khớp đáp án&quot; là trùng khớp chính xác (EM) với đáp án tham chiếu, sau khi
+        chuyển về chữ thường và bỏ dấu câu (vẫn giữ dấu thanh). Câu trả lời đúng nghĩa
+        nhưng khác từ, ví dụ &quot;có&quot; và &quot;đúng&quot;, vẫn tính là không khớp.
       </p>
       {!item ? (
         <p className="empty-filter">
@@ -206,17 +207,14 @@ export default function Examples({
                     <>
                       <div className="sheet-cell">
                         <span className="cell-label">Đáp án</span>
-                        <p className={brokenAnswer ? "sheet-answer error-text" : "sheet-answer"}>
-                          {brokenAnswer ? "Đáp án có lỗi ký tự" : out.answer || "Không có đáp án"}
-                        </p>
+                        <p className="sheet-answer">{out.answer || "Không có đáp án"}</p>
                       </div>
                       <div className="sheet-cell">
                         <span className="cell-label">Giải thích</span>
-                        <p className={brokenExplanation ? "error-text" : undefined}>
-                          {brokenExplanation
-                            ? "Lời giải thích có lỗi ký tự; xem đầu ra gốc."
-                            : out.explanation || "Không có lời giải thích."}
-                        </p>
+                        <p>{out.explanation || "Không có lời giải thích."}</p>
+                        {(brokenAnswer || brokenExplanation) && (
+                          <p className="notice-text">Đầu ra lẫn ký tự không phải tiếng Việt; hiển thị nguyên văn, không tự sửa.</p>
+                        )}
                         {out.format_valid === false && (
                           <p className="notice-text">Đầu ra chưa đúng định dạng yêu cầu.</p>
                         )}
