@@ -101,7 +101,8 @@ def test_notebook_pins_both_archives_and_extracts_them(workspace_release, tmp_pa
     assert error.value.code == 2 and sha256_file(output) == before
 
 
-def test_notebook_bootstrap_copies_archives_from_drive(tmp_path, monkeypatch):
+@pytest.mark.parametrize("source", ["release", "drive_offline", "drive_bad_checksum"])
+def test_notebook_bootstrap_fetches_archives(tmp_path, monkeypatch, source):
     original = Path(__file__).resolve().parents[2]
     code = "".join(json.loads(
         (original / "notebooks/15_demo_react.ipynb").read_text(encoding="utf-8")
@@ -118,16 +119,30 @@ def test_notebook_bootstrap_copies_archives_from_drive(tmp_path, monkeypatch):
     with zipfile.ZipFile(assets_archive, "w") as archive:
         archive.writestr("m1/selection.json", "{}")
     code = code.replace(
-        "WEB_SHA256 = '15059034571e1410f43e2c6bb4c25609904baae321a52ae6e4be99a9d9ef96a0'",
+        "WEB_SHA256 = '6358ff55a902a7ebfdc355a0ae56aa92c5d5313c13dba1cc77bf2c8d398f9cc1'",
         f"WEB_SHA256 = '{sha256_file(web_archive)}'",
     ).replace(
         "ASSETS_SHA256 = '3b0f0fc5ae64e41c7236181c3c5cba6480567cc9aedc2d08bdda7f865d4d7761'",
         f"ASSETS_SHA256 = '{sha256_file(assets_archive)}'",
     ).replace("/content", session.as_posix())
 
+    mounts = []
+
+    def fake_download(url, target):
+        assert url.startswith("https://github.com/OuyangXuelili/")
+        if source == "drive_offline":
+            raise OSError("offline")
+        if source == "drive_bad_checksum":
+            Path(target).write_bytes(b"corrupt")
+        else:
+            shutil.copyfile(release / url.rsplit("/", 1)[1], target)
+
+    monkeypatch.setattr("urllib.request.urlretrieve", fake_download)
+
     class Drive:
         @staticmethod
         def mount(path, **_kwargs):
+            mounts.append(path)
             shutil.copytree(drive_payload, session / "drive", dirs_exist_ok=True)
 
     monkeypatch.setitem(sys.modules, "google", types.ModuleType("google"))
@@ -136,6 +151,8 @@ def test_notebook_bootstrap_copies_archives_from_drive(tmp_path, monkeypatch):
     exec(code, state)
     assert (session / "workspace_react.zip").is_file()
     assert (session / "model_assets.zip").is_file()
+    assert bool(mounts) == (source != "release")
+    assert not list(session.glob("*.part"))
 
 
 @pytest.mark.parametrize("change", ["wrong_weights", "missing_model", "unexpected_file"])

@@ -15,9 +15,10 @@ flowchart LR
 ## Demo React trên Colab
 
 Gói phát hành gồm `workspace_react.zip` và notebook `15_demo_react.ipynb` đã điền SHA-256.
-Mở notebook trên Colab, chọn T4 rồi chạy các ô theo thứ tự. Ô đầu tự mount Drive và
-copy `workspace_react.zip` cùng `model_assets.zip` từ bản phát hành đã ghim; không cần
-tải thủ công lên thanh Tệp. Liên kết **Mở Trợ lý thị giác** đưa đến giao diện React.
+Mở notebook trên Colab, chọn T4 rồi chạy các ô theo thứ tự. Ô đầu tự tải
+`workspace_react.zip` cùng `model_assets.zip` từ GitHub Release `demo-20261223` và kiểm
+SHA-256; tải lỗi mới tìm bản sao trên Drive. Đóng gói bản mới thì tạo release mới và đổi
+`RELEASE_URL` trong notebook. Liên kết **Mở Trợ lý thị giác** đưa đến giao diện React.
 FastAPI phục vụ giao diện, dữ liệu nghiên cứu và suy luận trên cùng cổng qua proxy riêng của Colab.
 Phiên GPU kết thúc thì liên kết hết hiệu lực. Xuất JSON hoặc HTML để giữ kết quả.
 

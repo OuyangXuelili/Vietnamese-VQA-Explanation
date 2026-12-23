@@ -17,7 +17,7 @@ run mới lấy từ source release, không chép đè lên tệp đó.
 | [12_diagnose_inference.ipynb](12_diagnose_inference.ipynb) | Chẩn đoán số học M0/M1 trên T4: 11 ô, gồm 8 ô code |
 | [13_share_demo.ipynb](13_share_demo.ipynb) | Luồng chia sẻ M1 trước đây, giữ để tái lập: 6 ô, gồm 5 ô code |
 | [14_demo_workspace.ipynb](14_demo_workspace.ipynb) | Giao diện Gradio của phiên trước, giữ để tái lập |
-| [15_demo_react.ipynb](15_demo_react.ipynb) | Demo React và FastAPI trên T4. Mở bản notebook đi kèm gói phát hành để dùng đúng checksum. |
+| [15_demo_react.ipynb](15_demo_react.ipynb) | Demo React và FastAPI trên T4. Tự tải hai gói từ GitHub Release và kiểm checksum. |
 
 04/05 dùng lại cho các lượt sau. Chọn launch record và seed ở đầu,
 không tạo notebook mới theo từng seed hoặc mỗi lần mất phiên.

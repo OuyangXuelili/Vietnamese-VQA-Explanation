@@ -8,6 +8,14 @@ Mã nguồn đề tài **Nghiên cứu cải thiện chất lượng lời giả
 [Thiết kế nghiên cứu](docs/research_plan.md) ·
 [Lệnh chạy](scripts/README.md) · [Cấu hình](configs/README.md)
 
+## Chạy nhanh
+
+- Hỏi ảnh mới với M0–M4: [mở notebook demo trên Colab](https://colab.research.google.com/github/OuyangXuelili/Vietnamese-VQA-Explanation/blob/main/notebooks/15_demo_react.ipynb),
+  chọn GPU T4, bấm **Chạy tất cả**, rồi mở liên kết ở ô cuối. Notebook tự tải web và
+  adapter từ GitHub Release; không cần clone repo, quyền Drive hay train lại.
+- Chỉ xem kết quả đã lưu: [trang Hugging Face](https://huggingface.co/spaces/Ouyangxuelili/vietnamese-vqa-explanation),
+  không cần GPU.
+
 ## Kết quả hiện có
 
 M1 đã học một epoch / 3.683 update trên 29.459 câu train. M2/M3 học thêm
