@@ -7,7 +7,9 @@ from vqa_explanation.data.io import write_json
 from vqa_explanation.evaluation.blind_review import (
     freeze_sample,
     prepare_blind_review,
+    prepare_overlap_subset,
     summarize_blind_review,
+    summarize_overlap_agreement,
 )
 from vqa_explanation.evaluation.review_progress import (
     inspect_review_progress,
@@ -50,6 +52,18 @@ def main():
     refresh = commands.add_parser("refresh-pages")
     refresh.add_argument("--bundle", type=Path, required=True)
     refresh.add_argument("--output-dir", type=Path, required=True)
+    overlap = commands.add_parser("overlap-subset", help="Seeded image subset for a second rater")
+    overlap.add_argument("--bundle", type=Path, required=True)
+    overlap.add_argument("--output-dir", type=Path, required=True)
+    overlap.add_argument("--rater", default="rater2")
+    overlap.add_argument("--count", type=int, default=50)
+    overlap.add_argument("--seed", type=int, default=42)
+    agree = commands.add_parser("score-overlap", help="Kappa on the overlap subset")
+    agree.add_argument("--bundle", type=Path, required=True, help="Full test bundle")
+    agree.add_argument("--rating", type=Path, required=True, help="Full-sample rater1 JSONL")
+    agree.add_argument("--overlap-bundle", type=Path, required=True)
+    agree.add_argument("--overlap-rating", type=Path, required=True)
+    agree.add_argument("--output", type=Path, required=True)
     score = commands.add_parser("score")
     score.add_argument("--bundle", type=Path, required=True)
     score.add_argument("--rating", action="append", required=True, help="rater1=PATH")
@@ -64,6 +78,14 @@ def main():
                              env["image_root"], args.output_dir, expected_split=args.split)
     elif args.command == "refresh-pages":
         refresh_review_pages(args.bundle, args.output_dir)
+    elif args.command == "overlap-subset":
+        prepare_overlap_subset(args.bundle, args.output_dir, rater=args.rater,
+                               count=args.count, seed=args.seed)
+    elif args.command == "score-overlap":
+        if args.output.exists():
+            raise FileExistsError(args.output)
+        write_json(args.output, summarize_overlap_agreement(
+            args.bundle, args.rating, args.overlap_bundle, args.overlap_rating))
     elif args.command == "inspect":
         report = inspect_review_progress(args.bundle, assignments(args.rating) or None)
         save_review_progress(report, args.output_dir)

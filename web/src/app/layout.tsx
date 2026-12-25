@@ -5,9 +5,9 @@ import "@fontsource/be-vietnam-pro/600.css";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "VQA · Hỏi đáp ảnh tiếng Việt",
+  title: "Hỏi đáp ảnh tiếng Việt",
   description:
-    "Hỏi về nội dung ảnh và đối chiếu lời giải thích của các mô hình VQA tiếng Việt.",
+    "Kết quả, ví dụ và hỏi ảnh mới cho đề tài VQA tiếng Việt có lời giải thích.",
 };
 export default function RootLayout({
   children,

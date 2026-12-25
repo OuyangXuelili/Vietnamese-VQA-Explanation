@@ -1,6 +1,6 @@
 # Hỏi đáp hình ảnh tiếng Việt có lời giải thích
 
-Cập nhật 1/11/2026. Thiết kế và các bước còn lại ở [kế hoạch](research_plan.md).
+Cập nhật 19/11/2026. Thiết kế và các bước còn lại ở [kế hoạch](research_plan.md).
 
 ## Bài toán
 
@@ -226,11 +226,10 @@ Chênh lệch tính từ điểm chưa làm tròn. M1 vẫn có tương đồng 
 hơn hai nhánh bổ sung. Chưa có nhãn người để kết luận cải thiện mức hỗ trợ
 theo ảnh. Câu lỗi số học vẫn giữ trong mẫu số và prediction gốc.
 
-[Bản thảo nội dung báo cáo](../reports/thesis/report.md) và
-[bản xem có biểu đồ](../reports/thesis/report.html) đã cập nhật từ các hồ sơ
-đã kiểm. Trạng thái đồng bộ và hash gói báo cáo được ghi ở
-`artifacts/report_update_20261101/`; bảng gốc giữ tại
-`artifacts/final_test_20261031/semantic_recomputed/`.
+Báo cáo chính được duy trì trên Google Docs của nhóm; các bản Word/PDF,
+Markdown và HTML xuất từ mã nguồn trước đây đã được gỡ khỏi kho.
+Bảng test đã khóa ở
+`artifacts/final_test_20261031/metrics_semantic_20261031/metrics.csv`.
 
 ## Dữ liệu cặp và đánh giá còn lại
 
@@ -257,25 +256,42 @@ với paired image-bootstrap, 2.000 lần/seed 42. Chỉ số phụ gồm đúng
 kèm hỗ trợ 2, chi tiết không được ảnh hỗ trợ và uncertain.
 Một người chấm thì không báo agreement hai người. [Giao thức](human_evaluation.md).
 
+[Bản rà phụ trợ hiện hành](../artifacts/output_review/test_200_20261118/index.html)
+đã có đủ 800 đầu ra trên 200 ảnh, gồm các trường hợp lẫn hệ chữ. Chênh hỗ trợ
+M3−M2 là +0,015 trên thang 0–2, CI 95% [−0,080; +0,110]. Bản rà dùng để kiểm
+lại và phân tích lỗi, không thay nhãn người độc lập hoặc xác nhận ưu thế M3.
+Lượt 18/11 rà có mục tiêu 128 đầu ra và kế thừa 672 nhãn ngoài phạm vi.
+
+M4 thêm 0,1 lần NLL trên token đáp án vào DPO. Trên validation seed 42,
+M4−M3 tăng 0,53 điểm BERTScore, CI [+0,37; +0,69]; EM chênh −0,07 điểm,
+CI [−1,85; +1,63]. Đây là thăm dò một seed, chưa xác nhận giữ đáp án tốt hơn.
+[Thiết kế và kết quả M4](answer_preservation.md).
+
 ## Demo, đóng góp và giới hạn
 
-FastAPI và HTML/CSS/JS nhận ảnh/câu hỏi, hiển thị đáp án/giải thích. Replay
-đọc output M1 của 12 ảnh validation. Web đã nhận ảnh tải lên và gọi M1
-thật trên T4 với ba ảnh validation ngoài gallery ngày 24/10. Ngày 27/10,
-giao diện mới đã kiểm với M1 và ba ảnh mẫu ngoài kho dữ liệu; thời gian
-hiển thị 2,69–6,21 giây. Sao chép, phóng ảnh, reload và bố cục 390px đã qua
-kiểm thực tế. Đây là nghiệm thu chức năng, chưa phải đánh giá độ chính xác
-hoặc chất lượng giải thích; không coi replay là live.
-Trang duyệt cặp không phải demo. Source dùng lại ở `src`; notebook 04 chỉ
-điều phối M2/M3. Local chuẩn bị/đánh giá, cloud train. M1 là bản demo hiện
-hành theo kết quả validation; M3 vẫn là nhánh nghiên cứu. [Cách chạy](demo.md).
-Ngày 31/10, bản guard mới đạt kiểm T4 trên M0/M1 và dịch vụ live, gồm chặn
-NaN/Inf, nhả khóa, ba ca validation và nạp lại. Guard chặn lỗi an toàn;
-nguyên nhân số học gốc chưa được sửa. Báo cáo nghiệm thu ở
-`artifacts/gpu_guard_execution_20261031/`.
+FastAPI và HTML/CSS/JS nhận ảnh/câu hỏi, hiển thị đáp án/giải thích.
+Replay đọc đúng output M1 của 12 ảnh validation, không nhận suy luận ảnh mới.
+Web live nạp đúng M1-3683 trên GPU. Ngày 18/11, profile FP32 trên T4 qua 32
+ảnh validation ngoài gallery: trung vị 3,52 giây, p95 4,42 giây, VRAM đỉnh
+6,63 GiB; thời gian không gồm nạp mô hình. Một câu sau nạp lại khớp nguyên
+văn. Ba ảnh được thử qua giao diện; dừng/nạp backend vẫn giữ ảnh/câu hỏi và
+gửi lại cho cùng đầu ra. [Minh chứng](../artifacts/demo_acceptance_20261118/README.md).
 
-Đóng góp dự kiến: bộ cặp tiếng Việt có truy vết, đối chứng chosen-SFT/DPO và
-phân tích lỗi theo ảnh. Qwen/LoRA/DPO là phương pháp kế thừa.
+Chẩn đoán notebook 12 tái hiện NaN/Inf ở FP16 trên ảnh hồi quy M0/M1; FP32
+đã trả lời được ảnh đó. Web chọn profile triển khai tường minh, trọng số
+vẫn NF4 4-bit. Cấu hình và output benchmark lịch sử giữ nguyên. Bộ kiểm
+kỹ thuật không thay đánh giá độ chính xác hoặc hỗ trợ giải thích theo ảnh.
+
+Trang duyệt cặp dùng kiểm dữ liệu, còn web nhận ảnh mới dùng cho demo.
+Logic dùng lại ở `src`; notebook điều phối và giữ output thực thi riêng.
+M1 là bản demo theo checkpoint đã chọn từ validation, M3 là nhánh nghiên cứu.
+[Cách chạy](demo.md). Web Colab cần runtime còn sống. Gói triển khai đã có;
+[máy chủ GPU độc lập](deployment.md) vẫn cần nghiệm thu trước khi bàn giao
+địa chỉ web hoạt động thường xuyên.
+
+Đóng góp đã triển khai gồm bộ cặp tiếng Việt có truy vết, phép so sánh
+chosen-SFT/DPO ba seed, các đối chứng và phân tích lỗi. Qwen/LoRA/DPO là
+phương pháp kế thừa.
 Giới hạn hiện có: cả ba seed cùng bắt đầu từ một M1, bộ cặp tổng hợp chưa có thẩm định
 độc lập, annotation dịch và chưa biết mức trùng với dữ liệu pretraining.
 Cùng LR/epoch không đồng nghĩa cùng chi phí tính toán. Báo cả kết quả DPO

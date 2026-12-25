@@ -101,7 +101,8 @@ def test_notebook_pins_both_archives_and_extracts_them(workspace_release, tmp_pa
     assert error.value.code == 2 and sha256_file(output) == before
 
 
-def test_notebook_bootstrap_copies_archives_from_drive(tmp_path, monkeypatch):
+@pytest.mark.parametrize("source", ["release", "drive_offline", "drive_bad_checksum"])
+def test_notebook_bootstrap_fetches_archives(tmp_path, monkeypatch, source):
     original = Path(__file__).resolve().parents[2]
     code = "".join(json.loads(
         (original / "notebooks/15_demo_react.ipynb").read_text(encoding="utf-8")
@@ -118,16 +119,30 @@ def test_notebook_bootstrap_copies_archives_from_drive(tmp_path, monkeypatch):
     with zipfile.ZipFile(assets_archive, "w") as archive:
         archive.writestr("m1/selection.json", "{}")
     code = code.replace(
-        "WEB_SHA256 = '15059034571e1410f43e2c6bb4c25609904baae321a52ae6e4be99a9d9ef96a0'",
+        "WEB_SHA256 = '6358ff55a902a7ebfdc355a0ae56aa92c5d5313c13dba1cc77bf2c8d398f9cc1'",
         f"WEB_SHA256 = '{sha256_file(web_archive)}'",
     ).replace(
         "ASSETS_SHA256 = '3b0f0fc5ae64e41c7236181c3c5cba6480567cc9aedc2d08bdda7f865d4d7761'",
         f"ASSETS_SHA256 = '{sha256_file(assets_archive)}'",
     ).replace("/content", session.as_posix())
 
+    mounts = []
+
+    def fake_download(url, target):
+        assert url.startswith("https://github.com/OuyangXuelili/")
+        if source == "drive_offline":
+            raise OSError("offline")
+        if source == "drive_bad_checksum":
+            Path(target).write_bytes(b"corrupt")
+        else:
+            shutil.copyfile(release / url.rsplit("/", 1)[1], target)
+
+    monkeypatch.setattr("urllib.request.urlretrieve", fake_download)
+
     class Drive:
         @staticmethod
         def mount(path, **_kwargs):
+            mounts.append(path)
             shutil.copytree(drive_payload, session / "drive", dirs_exist_ok=True)
 
     monkeypatch.setitem(sys.modules, "google", types.ModuleType("google"))
@@ -136,6 +151,8 @@ def test_notebook_bootstrap_copies_archives_from_drive(tmp_path, monkeypatch):
     exec(code, state)
     assert (session / "workspace_react.zip").is_file()
     assert (session / "model_assets.zip").is_file()
+    assert bool(mounts) == (source != "release")
+    assert not list(session.glob("*.part"))
 
 
 @pytest.mark.parametrize("change", ["wrong_weights", "missing_model", "unexpected_file"])
@@ -155,3 +172,74 @@ def test_bad_assets_are_rejected_before_publishing(workspace_release, change):
     with pytest.raises(ValueError):
         package_workspace.main()
     assert not output.exists() and not output.with_name("15_demo_react.ipynb").exists()
+
+
+def notebook_cell(index):
+    path = Path(__file__).resolve().parents[2] / "notebooks/15_demo_react.ipynb"
+    return "".join(json.loads(path.read_text(encoding="utf-8"))["cells"][index]["source"])
+
+
+@pytest.mark.parametrize("gpu", [True, False])
+def test_notebook_prefetches_pinned_backbone_only_with_gpu(tmp_path, monkeypatch, gpu):
+    config = tmp_path / "configs/demo/live_models.yaml"
+    config.parent.mkdir(parents=True)
+    config.write_text("model_id: base\nmodel_revision: pinned\n", encoding="utf-8")
+    started, installed = [], []
+    monkeypatch.setattr("shutil.which", lambda name: name if gpu else None)
+    monkeypatch.setattr("subprocess.Popen", lambda command, **_kw: started.append(command))
+
+    def fake_run(command, **_kwargs):
+        if "pip" in command:
+            assert started, "Tải mô hình phải bắt đầu trước khi cài thư viện"
+            installed.append(command)
+        return types.SimpleNamespace(returncode=0)
+
+    monkeypatch.setattr("subprocess.run", fake_run)
+    if not gpu:
+        with pytest.raises(RuntimeError, match="T4"):
+            exec(notebook_cell(2), {"root": tmp_path})
+        assert not started and not installed
+        return
+    exec(notebook_cell(2), {"root": tmp_path})
+    assert started[0][-2:] == ["base", "pinned"] and len(installed) == 1
+
+
+@pytest.mark.parametrize("download", ["ok", "failed", "timeout"])
+def test_notebook_opens_web_even_when_prefetch_fails(tmp_path, monkeypatch, download):
+    import io
+    import subprocess
+
+    origin = "https://8780-demo.colab.dev"
+    shown, commands, stopped = [], [], []
+
+    class Download:
+        def wait(self, timeout=None):
+            if download == "timeout" and timeout is not None:
+                raise subprocess.TimeoutExpired("download", timeout)
+            return int(download == "failed")
+
+        def terminate(self):
+            stopped.append(True)
+
+    def fake_popen(command, **_kwargs):
+        commands.append(command)
+        return types.SimpleNamespace(poll=lambda: None)
+
+    colab_output = types.SimpleNamespace(eval_js=lambda _code: origin + "/")
+    monkeypatch.setitem(sys.modules, "google", types.ModuleType("google"))
+    monkeypatch.setitem(sys.modules, "google.colab",
+                        types.SimpleNamespace(output=colab_output))
+    monkeypatch.setitem(sys.modules, "IPython", types.ModuleType("IPython"))
+    monkeypatch.setitem(sys.modules, "IPython.display",
+                        types.SimpleNamespace(HTML=str, display=shown.append))
+    monkeypatch.setattr("socket.socket.connect_ex", lambda *_args: 1)
+    monkeypatch.setattr("subprocess.Popen", fake_popen)
+    monkeypatch.setattr("urllib.request.urlopen", lambda *_args, **_kw: io.BytesIO(
+        b'{"mode": "live", "ready": true}'))
+    state = {"root": tmp_path, "assets": tmp_path / "assets", "subprocess": subprocess,
+             "sys": sys, "model_download": Download()}
+    exec(notebook_cell(3), state)
+    exec(notebook_cell(3), state)  # Chạy lại ô không được mở thêm một web.
+    assert len(commands) == 1 and "--serve-web" in commands[0]
+    assert len(shown) == 2 and origin in shown[0] and "MỞ DEMO" in shown[0]
+    assert bool(stopped) == (download == "timeout")

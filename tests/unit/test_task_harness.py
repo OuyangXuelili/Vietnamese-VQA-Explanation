@@ -335,3 +335,23 @@ def test_import_probe_cannot_be_disabled_by_python_optimization(repository):
     assert result.returncode != 0 and "another checkout" in result.stderr
 
 
+
+
+
+def test_frontend_changes_invalidate_checks_but_build_cache_does_not(repository):
+    root = repository
+    source = root / "web/src/app/page.tsx"
+    source.parent.mkdir(parents=True)
+    source.write_text("export default function Home() { return null; }", encoding="utf-8")
+    lock = root / "web/package-lock.json"
+    lock.write_text("{}", encoding="utf-8")
+    before = harness.verification_files(root)
+    assert {"web/src/app/page.tsx", "web/package-lock.json"} <= set(before)
+    for name in ("web/node_modules/a/index.js", "web/.next/server/app.js",
+                 "web/coverage/result.json", "web/.env.json"):
+        path = root / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("private or generated", encoding="utf-8")
+    assert harness.verification_files(root) == before
+    source.write_text("export default function Home() { return <main />; }", encoding="utf-8")
+    assert harness.verification_files(root) != before

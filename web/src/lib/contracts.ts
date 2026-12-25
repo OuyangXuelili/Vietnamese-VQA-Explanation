@@ -80,12 +80,15 @@ export type Health = {
   checked_at?: string;
   quota?: Quota;
   research_available: boolean;
+  busy?: boolean;
+  limits?: { requests_per_minute: number; timeout_seconds: number };
   model_revision: string | null;
   models: { id: ModelId; label: string; experiment_id: string }[];
 };
 export type Prediction = {
   schema: "vqa_workspace_prediction_v1";
   request_id: string;
+  cached?: boolean;
   question: string;
   image_sha256: string;
   models: ModelId[];
@@ -115,6 +118,4 @@ export type Session = {
   turns: Turn[];
   image?: ImageInput;
   draft: string;
-  savedCase?: ResearchCase;
-  savedGroup?: ResearchGroup;
 };

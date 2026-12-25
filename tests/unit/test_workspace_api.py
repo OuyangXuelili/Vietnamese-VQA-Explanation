@@ -128,6 +128,17 @@ def test_origin_host_and_body_limits(payload):
     assert client.post("/api/predict", content="x").status_code == 415
 
 
+def test_frontend_origin_accepts_both_loopback_names_on_same_port(payload):
+    client = client_for(Service())
+    for origin in ("http://127.0.0.1:17880", "http://localhost:17880"):
+        assert client.post("/api/predict", json=payload,
+                           headers={"Origin": origin}).status_code == 200
+    for origin in ("http://localhost:17881", "https://localhost:17880",
+                   "http://127.0.0.2:17880"):
+        assert client.post("/api/predict", json=payload,
+                           headers={"Origin": origin}).status_code == 403
+
+
 def test_service_error_and_timeout_do_not_release_inference_early(payload):
     entered, release = threading.Event(), threading.Event()
     class Waiting(Service):
@@ -210,3 +221,84 @@ def test_remote_gpu_rejects_different_adapter(remote_app, payload):
     runtime["models"] = deepcopy(runtime["models"])
     runtime["models"]["m1"]["adapter_files"] = {}
     assert api.post("/api/predict", json=payload).status_code == 502
+
+
+def test_cache_replays_real_output_and_marks_it(payload):
+    service = Service()
+    client = client_for(service)
+    first = client.post("/api/predict", json=payload).json()
+    second = client.post("/api/predict", json=payload).json()
+    assert len(service.calls) == 1
+    assert (first["cached"], second["cached"]) == (False, True)
+    assert second["results"] == first["results"] and second["runtime"] == first["runtime"]
+    assert second["request_id"] != first["request_id"]
+    other = client.post("/api/predict", json={**payload, "models": ["m3", "m1"]}).json()
+    assert other["cached"] is False and len(service.calls) == 2
+
+
+def test_cache_skips_failed_results_and_changed_runtime(payload):
+    class Failing(Service):
+        def predict_many(self, data, question, models):
+            self.calls.append(models)
+            return [{"model": key, "status": "error", "error": "x"} for key in models]
+    failing = Failing()
+    client = client_for(failing)
+    client.post("/api/predict", json=payload)
+    client.post("/api/predict", json=payload)
+    assert len(failing.calls) == 2
+    service = Service()
+    client = client_for(service)
+    client.post("/api/predict", json=payload)
+    service.info = lambda: {"mode": "live", "models": {}, "model_revision": "changed"}
+    assert client.post("/api/predict", json=payload).json()["cached"] is False
+    assert len(service.calls) == 2
+
+
+def test_rate_limit_counts_only_gpu_requests(payload):
+    service = Service()
+    client = client_for(service, max_requests_per_minute=2)
+    assert client.post("/api/predict", json=payload).status_code == 200
+    assert client.post("/api/predict", json={**payload, "question": "Câu khác?"}
+                       ).status_code == 200
+    assert client.post("/api/predict", json=payload).json()["cached"] is True  # không tốn GPU
+    response = client.post("/api/predict", json={**payload, "question": "Câu mới?"})
+    assert response.status_code == 429 and "2 lượt" in response.json()["detail"]
+    assert client.get("/api/health").json()["limits"]["requests_per_minute"] == 2
+
+
+def test_health_reports_busy_while_worker_runs(payload):
+    entered, release = threading.Event(), threading.Event()
+    class Waiting(Service):
+        def predict_many(self, data, question, models):
+            entered.set()
+            release.wait(5)
+            return super().predict_many(data, question, models)
+    client = client_for(Waiting())
+    assert client.get("/api/health").json()["busy"] is False
+    responses = []
+    worker = threading.Thread(target=lambda: responses.append(
+        client.post("/api/predict", json=payload)))
+    worker.start()
+    try:
+        assert entered.wait(5)
+        assert client.get("/api/health").json()["busy"] is True
+        second = client.post("/api/predict", json={**payload, "question": "Khác?"})
+        assert second.status_code == 409
+    finally:
+        release.set()
+        worker.join(5)
+    assert responses[0].status_code == 200
+    assert client.get("/api/health").json()["busy"] is False
+
+
+def test_gate_releases_ticket_cancelled_before_worker_starts():
+    from vqa_explanation.demo.workspace_api import InferenceGate
+    gate = InferenceGate(0)
+    ticket = gate.enter()
+    gate.abandon(ticket)
+    assert not gate.busy
+    with pytest.raises(DemoError):
+        gate.run(ticket, lambda: "never")
+    assert not gate.busy and gate.enter()
+    with pytest.raises(ValueError):
+        InferenceGate(-1)

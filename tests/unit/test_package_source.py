@@ -48,6 +48,26 @@ def test_cli_help_and_invalid_arguments_do_not_access_project(
     assert not (tmp_path / "artifacts").exists()
 
 
+def test_source_archive_excludes_private_notes_without_changing_them(tmp_path, monkeypatch):
+    _minimum_source(tmp_path)
+    private_names = {"AGENTS.md", "TIEN_DO.md", "AI_LOG.md"}
+    for name in private_names:
+        (tmp_path / name).write_text("private notes", encoding="utf-8")
+    before = source_fingerprints(tmp_path)
+    monkeypatch.setattr(package_source, "project_root", lambda: tmp_path)
+    package_source.main([])
+    archive_path = next((tmp_path / "artifacts/releases").rglob("*.zip"))
+    with zipfile.ZipFile(archive_path) as archive:
+        manifest = json.loads(archive.read(ARCHIVE_ROOT + "SOURCE_MANIFEST.json"))
+        assert private_names.isdisjoint(manifest)
+        assert all(ARCHIVE_ROOT + name not in archive.namelist() for name in private_names)
+    for name in private_names:
+        path = tmp_path / name
+        assert path.read_text("utf-8") == "private notes"
+        path.write_text("updated private notes", encoding="utf-8")
+    assert source_fingerprints(tmp_path) == before
+
+
 def test_source_files_include_every_provenance_fingerprint_and_yml_config(tmp_path):
     _minimum_source(tmp_path)
     yml = tmp_path / "configs/experiment.yml"
@@ -61,6 +81,19 @@ def test_source_files_include_every_provenance_fingerprint_and_yml_config(tmp_pa
     hidden.write_text("pass\n", encoding="utf-8")
     with pytest.raises(ValueError, match="Provenance source is excluded"):
         source_files(tmp_path)
+
+
+def test_source_keeps_deployment_files_without_private_environment(tmp_path):
+    _minimum_source(tmp_path)
+    deploy = tmp_path / "deploy"
+    deploy.mkdir()
+    names = (".dockerignore", "deploy/Dockerfile", "deploy/compose.yaml",
+             "deploy/Caddyfile.example", "deploy/.env")
+    for name in names:
+        (tmp_path / name).write_text("fixture", encoding="utf-8")
+    selected = {path.relative_to(tmp_path).as_posix() for path in source_files(tmp_path)}
+    assert set(names[:-1]) <= selected
+    assert "deploy/.env" not in selected
 
 
 @pytest.mark.parametrize("filename", ["secrets.yaml", "secrets-prod.yaml", "api_keys.local.yml"])
@@ -157,9 +190,10 @@ def test_source_notebook_allowlist_excludes_unexpected_smoke_outputs(tmp_path):
     assert path.read_text() == payload
 
 
-def test_m4_validation_notebook_is_in_source_zip(tmp_path, monkeypatch):
+@pytest.mark.parametrize("relative", ["notebooks/10_evaluate_answer_preservation.ipynb",
+                                      "notebooks/13_share_demo.ipynb"])
+def test_demo_and_validation_notebooks_are_in_source_zip(tmp_path, monkeypatch, relative):
     _minimum_source(tmp_path)
-    relative = "notebooks/10_evaluate_answer_preservation.ipynb"
     path = tmp_path / relative
     path.parent.mkdir()
     payload = json.dumps({"cells": [
@@ -174,7 +208,8 @@ def test_m4_validation_notebook_is_in_source_zip(tmp_path, monkeypatch):
 
 
 @pytest.mark.parametrize("relative", ["notebooks/05_evaluate_preferences.ipynb",
-                                      "notebooks/10_evaluate_answer_preservation.ipynb"])
+                                      "notebooks/10_evaluate_answer_preservation.ipynb",
+                                      "notebooks/13_share_demo.ipynb"])
 @pytest.mark.parametrize("evidence", [{"outputs": [{"text": "history"}]},
                                      {"execution_count": 1}])
 def test_active_template_with_execution_evidence_cannot_be_packaged(tmp_path, evidence, relative):
@@ -186,3 +221,20 @@ def test_active_template_with_execution_evidence_cannot_be_packaged(tmp_path, ev
     with pytest.raises(ValueError, match="execution evidence"):
         source_files(tmp_path)
     assert path.read_text() == payload
+
+
+
+def test_frontend_release_keeps_source_and_lock_without_dependencies(tmp_path):
+    _minimum_source(tmp_path)
+    wanted = {"web/package.json", "web/package-lock.json", "web/tsconfig.json",
+              "web/next.config.ts", "web/src/app/page.tsx", "web/src/app/globals.css"}
+    excluded = {"web/node_modules/dependency/index.js", "web/.next/server/page.js",
+                "web/out/index.html", "web/coverage/result.json", "web/.env.local",
+                "web/.env.json", "web/tsconfig.tsbuildinfo"}
+    for name in wanted | excluded:
+        path = tmp_path / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("fixture", encoding="utf-8")
+    selected = {path.relative_to(tmp_path).as_posix() for path in source_files(tmp_path)}
+    assert wanted <= selected
+    assert not excluded.intersection(selected)

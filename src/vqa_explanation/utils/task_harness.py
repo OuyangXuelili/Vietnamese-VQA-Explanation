@@ -20,14 +20,15 @@ from .run_provenance import git_state, sha256_file, utc_now
 KINDS = ("code", "data", "frontend", "report", "docs")
 PROFILES = ("focused", "full", "data")
 STATES = ("in_progress", "blocked", "needs_input", "completed")
-FOLDERS = ("src", "scripts", "tests", "configs", "app", "docs", ".github",
+FOLDERS = ("src", "scripts", "tests", "configs", "app", "web", "docs", ".github",
            "notebooks", "reports/thesis", "reports/presentation")
 ROOT_FILES = ("AGENTS.md", "TIEN_DO.md", "README.md", "pyproject.toml", "Makefile",
               ".gitignore", ".gitattributes", ".env.example", "uv.lock")
 SUFFIXES = {".py", ".md", ".yaml", ".yml", ".toml", ".txt", ".html", ".css",
             ".js", ".mjs", ".json", ".csv", ".ipynb", ".docx", ".pdf", ".pptx",
-            ".png", ".svg"}
-IGNORED = {"__pycache__", ".pytest_cache", ".ruff_cache", "node_modules", ".ipynb_checkpoints"}
+            ".png", ".svg", ".ts", ".tsx"}
+IGNORED = {"__pycache__", ".pytest_cache", ".ruff_cache", "node_modules", ".next", "out",
+           "coverage", ".ipynb_checkpoints"}
 ID_PATTERN = re.compile(r"[0-9a-f]{32}")
 
 
@@ -93,13 +94,14 @@ def worktree_files(root: Path) -> dict[str, str]:
                        and (parent / name).relative_to(root).as_posix() != "notebooks/archive"]
             if any((parent / name).is_symlink() for name in dirs):
                 raise ValueError("Linked source directory")
-            files.update(parent / name for name in names if Path(name).suffix in SUFFIXES)
+            files.update(parent / name for name in names
+                         if Path(name).suffix in SUFFIXES and not name.startswith(".env"))
     return {item["path"]: item["sha256"] for item in
             (_file_record(root, path) for path in sorted(files))}
 
 
 def _verification_path(name: str) -> bool:
-    return (name.startswith(("src/", "scripts/", "tests/", "configs/", "app/", ".github/",
+    return (name.startswith(("src/", "scripts/", "tests/", "configs/", "app/", "web/", ".github/",
                              "notebooks/"))
             or name in {"pyproject.toml", "Makefile", ".env.example", "uv.lock"}
             or name.startswith("requirements"))
