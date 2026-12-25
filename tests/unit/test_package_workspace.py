@@ -172,3 +172,74 @@ def test_bad_assets_are_rejected_before_publishing(workspace_release, change):
     with pytest.raises(ValueError):
         package_workspace.main()
     assert not output.exists() and not output.with_name("15_demo_react.ipynb").exists()
+
+
+def notebook_cell(index):
+    path = Path(__file__).resolve().parents[2] / "notebooks/15_demo_react.ipynb"
+    return "".join(json.loads(path.read_text(encoding="utf-8"))["cells"][index]["source"])
+
+
+@pytest.mark.parametrize("gpu", [True, False])
+def test_notebook_prefetches_pinned_backbone_only_with_gpu(tmp_path, monkeypatch, gpu):
+    config = tmp_path / "configs/demo/live_models.yaml"
+    config.parent.mkdir(parents=True)
+    config.write_text("model_id: base\nmodel_revision: pinned\n", encoding="utf-8")
+    started, installed = [], []
+    monkeypatch.setattr("shutil.which", lambda name: name if gpu else None)
+    monkeypatch.setattr("subprocess.Popen", lambda command, **_kw: started.append(command))
+
+    def fake_run(command, **_kwargs):
+        if "pip" in command:
+            assert started, "Tải mô hình phải bắt đầu trước khi cài thư viện"
+            installed.append(command)
+        return types.SimpleNamespace(returncode=0)
+
+    monkeypatch.setattr("subprocess.run", fake_run)
+    if not gpu:
+        with pytest.raises(RuntimeError, match="T4"):
+            exec(notebook_cell(2), {"root": tmp_path})
+        assert not started and not installed
+        return
+    exec(notebook_cell(2), {"root": tmp_path})
+    assert started[0][-2:] == ["base", "pinned"] and len(installed) == 1
+
+
+@pytest.mark.parametrize("download", ["ok", "failed", "timeout"])
+def test_notebook_opens_web_even_when_prefetch_fails(tmp_path, monkeypatch, download):
+    import io
+    import subprocess
+
+    origin = "https://8780-demo.colab.dev"
+    shown, commands, stopped = [], [], []
+
+    class Download:
+        def wait(self, timeout=None):
+            if download == "timeout" and timeout is not None:
+                raise subprocess.TimeoutExpired("download", timeout)
+            return int(download == "failed")
+
+        def terminate(self):
+            stopped.append(True)
+
+    def fake_popen(command, **_kwargs):
+        commands.append(command)
+        return types.SimpleNamespace(poll=lambda: None)
+
+    colab_output = types.SimpleNamespace(eval_js=lambda _code: origin + "/")
+    monkeypatch.setitem(sys.modules, "google", types.ModuleType("google"))
+    monkeypatch.setitem(sys.modules, "google.colab",
+                        types.SimpleNamespace(output=colab_output))
+    monkeypatch.setitem(sys.modules, "IPython", types.ModuleType("IPython"))
+    monkeypatch.setitem(sys.modules, "IPython.display",
+                        types.SimpleNamespace(HTML=str, display=shown.append))
+    monkeypatch.setattr("socket.socket.connect_ex", lambda *_args: 1)
+    monkeypatch.setattr("subprocess.Popen", fake_popen)
+    monkeypatch.setattr("urllib.request.urlopen", lambda *_args, **_kw: io.BytesIO(
+        b'{"mode": "live", "ready": true}'))
+    state = {"root": tmp_path, "assets": tmp_path / "assets", "subprocess": subprocess,
+             "sys": sys, "model_download": Download()}
+    exec(notebook_cell(3), state)
+    exec(notebook_cell(3), state)  # Chạy lại ô không được mở thêm một web.
+    assert len(commands) == 1 and "--serve-web" in commands[0]
+    assert len(shown) == 2 and origin in shown[0] and "MỞ DEMO" in shown[0]
+    assert bool(stopped) == (download == "timeout")
